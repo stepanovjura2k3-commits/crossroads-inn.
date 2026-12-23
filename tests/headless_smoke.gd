@@ -15,15 +15,17 @@ func _run_tests():
 
     _check(game.staff_actors.size() >= 3, "opening team is created")
     _check(game._choose_free_seat() == 0, "first table is available")
+    _check(ResourceLoader.exists("res://assets/tavern_foreground.png"), "separate table foreground layer is present")
 
-    # Every table must be reachable, and every waypoint must stay on walkable floor.
+    # Every visitor approaches from the open aisle. The final short sit-down
+    # motion is separate from pathfinding so guests never path through a table.
     for seat_index in range(3):
         var guest_path: Array = game._guest_path_for_seat(seat_index)
         var waiter_path: Array = game._waiter_path_for_seat(seat_index)
-        _check(not guest_path.is_empty(), "guest route exists for seat " + str(seat_index))
-        _check(game._path_points_are_walkable(guest_path), "guest route avoids furniture for seat " + str(seat_index))
-        _check(not waiter_path.is_empty(), "waiter route exists for seat " + str(seat_index))
-        _check(game._path_points_are_walkable(waiter_path), "waiter route avoids furniture for seat " + str(seat_index))
+        _check(not guest_path.is_empty(), "guest approach route exists for seat " + str(seat_index))
+        _check(game._path_points_are_walkable(guest_path), "guest approach route avoids furniture for seat " + str(seat_index))
+        _check(not waiter_path.is_empty(), "waiter service route exists for seat " + str(seat_index))
+        _check(game._path_points_are_walkable(waiter_path), "waiter service route avoids furniture for seat " + str(seat_index))
 
     _check(not game._is_world_position_walkable(Vector2(500, 370)), "table footprint blocks navigation")
 
@@ -39,10 +41,10 @@ func _run_tests():
     game._advance_staff_actors(0.5)
     _check(cook["position"] == cook_home, "cook stays at kitchen station")
 
-    # One full order: accept -> prepare/cook (simulated ready) -> deliver -> eat -> pay.
+    # One full guest and order lifecycle.
     game.visitor_actors.clear()
     game.orders.clear()
-    game._spawn_guest_actor(9001, "Smoke test guest", 1, true)
+    game._spawn_guest_actor(9001, "Smoke test guest", 1, false)
     game.orders.append({
         "id": 9001,
         "guest": "Smoke test guest",
@@ -53,6 +55,18 @@ func _run_tests():
         "delivery_reward": 0,
         "reputation_reward": 0
     })
+
+    for step in range(1600):
+        game._advance_guest_actors(0.1)
+        var arrival_index = game._find_guest_actor(9001)
+        if arrival_index >= 0 and str(game.visitor_actors[arrival_index]["state"]) == "waiting":
+            break
+    var seated_index = game._find_guest_actor(9001)
+    _check(seated_index >= 0, "guest arrives at the tavern")
+    if seated_index >= 0:
+        _check(str(game.visitor_actors[seated_index]["state"]) == "waiting", "guest finishes sit-down animation")
+        _check(game.visitor_actors[seated_index]["position"] == game._table_position(1), "guest occupies the reserved visual seat")
+
     game.active_order_id = 9001
     game.selected_recipe = "stew"
     game.dish_ready = true
@@ -80,11 +94,11 @@ func _run_tests():
     _check(game.money == money_before + 29, "payment is recorded after the guest finishes eating")
     _check(game.guests_served == 1, "served guest is counted once")
 
-    for step in range(800):
+    for step in range(1600):
         game._advance_guest_actors(0.1)
         if game._find_guest_actor(9001) < 0:
             break
-    _check(game._find_guest_actor(9001) < 0, "guest exits the tavern")
+    _check(game._find_guest_actor(9001) < 0, "guest exits along the aisle")
     _check(game._choose_free_seat() == 0, "seat is released after guest exits")
 
     game._end_day()
