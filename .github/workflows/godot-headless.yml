@@ -87,14 +87,15 @@ jobs:
             exit 1
           fi
 
-      - name: Package demo project
+      - name: Package demo project with a clean folder name
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p .ci/output
-          cd "$(dirname "$PROJECT_DIR")"
-          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip" "$(basename "$PROJECT_DIR")" \
-            -x '*/.godot/*' '*/tests/*'
+          mkdir -p .ci/output/CrossroadsInn_Demo_v0.2
+          cp -a "$PROJECT_DIR"/. .ci/output/CrossroadsInn_Demo_v0.2/
+          rm -rf .ci/output/CrossroadsInn_Demo_v0.2/.godot .ci/output/CrossroadsInn_Demo_v0.2/tests
+          cd .ci/output
+          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip" CrossroadsInn_Demo_v0.2
           test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip"
 
       - name: Upload iPhone demo build
