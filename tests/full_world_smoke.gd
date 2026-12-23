@@ -4,7 +4,7 @@ const GameRootScript = preload("res://scripts/game_root.gd")
 const Content = preload("res://scripts/content_db.gd")
 
 var failures := 0
-var state: Node
+var state
 
 func _initialize():
     call_deferred("_run")
