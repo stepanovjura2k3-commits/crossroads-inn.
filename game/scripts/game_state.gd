@@ -35,8 +35,8 @@ var inventory: Dictionary = {
 var farm_plots: Array = []
 var staff: Dictionary = {"cook": 1, "server": 1, "host": 1}
 var upgrades: Dictionary = {"hearth": 0, "pantry": 0, "rooms": 0, "tables": 0, "garden": 0}
-var unlocked_locations: Array[String] = ["tavern", "town", "farm", "coast", "cave", "cellar", "rooms"]
-var unlocked_recipes: Array[String] = ["stew", "mushroom_soup", "bread"]
+var unlocked_locations: Array = ["tavern", "town", "farm", "coast", "cave", "cellar", "rooms"]
+var unlocked_recipes: Array = ["stew", "mushroom_soup", "bread"]
 var quests: Dictionary = {}
 var progress: Dictionary = {
     "guests_served": 0, "harvested": 0, "fish_caught": 0,
@@ -50,7 +50,7 @@ var orders: Array = []
 var cooking: Dictionary = {"active": false, "recipe": "", "progress": 0.0, "quality": 1.0, "ready": false}
 var last_report: Dictionary = {}
 var current_event: Dictionary = {"active": false, "name": "", "remaining": 0.0, "score": 0, "completed_today": false}
-var message_log: Array[String] = []
+var message_log: Array = []
 var tutorial_flags: Dictionary = {"first_open": false, "first_recipe": false, "first_harvest": false}
 
 func _ready() -> void:
