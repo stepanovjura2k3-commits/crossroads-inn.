@@ -668,41 +668,51 @@ func _draw_world_actor(actor):
     var destination = Rect2()
 
     if role == "cook":
-        # Repeated stirring / tending motion while staying at the hearth.
-        frame = 1 + (int(floor(world_time * 2.3 + phase)) % 3)
+        # The cook stays at the hearth and visibly tends the pot.
+        frame = 1 + (int(floor(world_time * 3.2 + phase)) % 3)
         source_rect = Rect2(float(frame * 96), float(sprite_row * 112), 96, 112)
-        destination = Rect2(position.x - 34, position.y - 80, 68, 80)
+        destination = Rect2(position.x - 38, position.y - 92, 76, 92)
     elif role == "host":
-        # The manager remains at her overview position, with a restrained idle animation.
-        frame = int(floor(world_time * 0.75 + phase)) % 2
-        source_rect = Rect2(float(frame * 96), float(sprite_row * 112), 96, 112)
-        destination = Rect2(position.x - 32, position.y - 78, 64, 78)
-    elif role == "guest" and state in ["waiting", "waiting_food", "waiting_delivery", "eating"]:
-        # Only the upper body is drawn above the table edge: the guest reads as seated.
+        # The manager remains at the overview position, looking over the room.
         frame = int(floor(world_time * 1.1 + phase)) % 2
-        source_rect = Rect2(float(frame * 96), 0.0, 96, 78)
-        destination = Rect2(position.x - 29, position.y - 59, 58, 58)
-    else:
-        if walking:
-            frame = int(floor(world_time * 8.0 + phase)) % 4
-        else:
-            frame = int(floor(world_time * 1.3 + phase)) % 2
         source_rect = Rect2(float(frame * 96), float(sprite_row * 112), 96, 112)
-        destination = Rect2(position.x - 32, position.y - 77, 64, 77)
+        destination = Rect2(position.x - 38, position.y - 92, 76, 92)
+    else:
+        # Keep the entire character sprite. The separate table foreground layer
+        # hides its lower half when seated, instead of cropping the sprite itself.
+        if walking:
+            frame = int(floor(world_time * 9.0 + phase)) % 4
+        else:
+            frame = int(floor(world_time * 1.6 + phase)) % 2
+        source_rect = Rect2(float(frame * 96), float(sprite_row * 112), 96, 112)
+        destination = Rect2(position.x - 38, position.y - 92, 76, 92)
 
     var bob = 0.0
-    if role == "guest" and state in ["waiting", "waiting_food", "waiting_delivery", "eating"]:
-        bob = sin(world_time * 1.4 + phase) * 0.45
-    elif role != "cook" and role != "host" and walking:
-        bob = sin(world_time * 10.0 + phase) * 1.2
+    if walking:
+        bob = sin(world_time * 12.0 + phase) * 1.8
+    elif role == "guest" and state in ["waiting", "waiting_food", "waiting_delivery", "eating"]:
+        bob = sin(world_time * 1.6 + phase) * 0.7
+    elif role == "cook":
+        bob = sin(world_time * 3.8 + phase) * 1.0
 
     destination.position.y += bob
-    draw_circle(position + Vector2(0, -2), 8, Color(0.02, 0.01, 0.01, 0.27))
+    draw_circle(position + Vector2(0, -1), 11, Color(0.02, 0.01, 0.01, 0.32))
     var tint: Color = actor["tint"]
     draw_texture_rect_region(NPC_ATLAS, destination, source_rect, tint)
 
     if role == "guest":
         _draw_guest_bubble(actor)
+    elif role == "cook":
+        _draw_staff_status(position + Vector2(0, -103), "ГОТОВИТ", GREEN)
+    elif role == "host":
+        _draw_staff_status(position + Vector2(0, -103), "ЗАЛ", GOLD)
+
+
+func _draw_staff_status(position: Vector2, label: String, tint: Color):
+    var rect = Rect2(position.x - 34, position.y - 9, 68, 18)
+    draw_rect(rect, Color("#3d241f"))
+    draw_rect(rect, tint, false, 1.0)
+    _text_center(label, rect, 8, PAPER_LIGHT)
 
 func _add_visitor_hitboxes():
     if active_panel != "" or current_page != "tavern" or not is_tavern_open:
@@ -718,15 +728,16 @@ func _add_visitor_hitboxes():
 
 func _draw_guest_bubble(actor):
     var state = str(actor["state"])
-    if state != "waiting" and state != "waiting_food" and state != "waiting_delivery":
+    if state not in ["waiting", "waiting_food", "waiting_delivery", "eating"]:
         return
 
     var position: Vector2 = actor["position"]
-    var bubble = Rect2(position.x - 10, position.y - 83, 22, 16)
+    var bubble = Rect2(position.x - 18, position.y - 113, 36, 25)
+    draw_rect(Rect2(bubble.position + Vector2(2, 3), bubble.size), Color(0, 0, 0, 0.25))
     draw_rect(bubble, Color("#f5e5c4"))
-    draw_rect(bubble, Color("#583426"), false, 1.0)
-    var symbol = "…" if state == "waiting" else ("*" if state == "waiting_delivery" else "!")
-    _text_center(symbol, Rect2(bubble.position.x, bubble.position.y - 1, bubble.size.x, bubble.size.y + 2), 10, Color("#4b2b21"))
+    draw_rect(bubble, Color("#583426"), false, 2.0)
+    var symbol = "?" if state == "waiting" else ("…" if state == "waiting_food" else ("✓" if state == "eating" else "•"))
+    _text_center(symbol, Rect2(bubble.position.x, bubble.position.y - 1, bubble.size.x, bubble.size.y + 2), 15, Color("#4b2b21"))
 
 func _draw_header():
     _frame(Rect2(10, 8, 262, 49), Color("#4c2b24"), GOLD)
@@ -779,11 +790,10 @@ func _draw_bottom_navigation():
 
 
 func _draw_home_tasks():
-    _frame(Rect2(742, 348, 208, 122), Color("#e4c28b"), Color("#8c512e"))
-    _text("ПЕРВЫЕ ШАГИ", 758, 371, 13, INK)
-    _draw_task_line(758, 393, "Приготовить рагу", stew_cooked, 1)
-    _draw_task_line(758, 416, "Обслужить гостей", guests_served, 3)
-    _draw_task_line(758, 439, "Заработать монеты", coins_earned, 300)
+    # Keep tutorial progress in the top HUD. The room remains unobstructed.
+    _frame(Rect2(286, 8, 356, 49), Color("#4c2b24"), GOLD)
+    _text("ПЕРВЫЕ ШАГИ", 300, 27, 9, GOLD_LIGHT)
+    _text("Рагу " + str(stew_cooked) + "/1   Гости " + str(guests_served) + "/3   Доход " + str(coins_earned) + "/300", 300, 45, 9, PAPER)
 
 
 func _draw_task_line(x, y, label, value, target):
@@ -795,11 +805,10 @@ func _draw_task_line(x, y, label, value, target):
 
 
 func _draw_tavern_hotspots():
-    # Clickable visual areas of the illustrated room.
-    _hotspot(Rect2(690, 96, 265, 265), "page:kitchen")
-    _hotspot(Rect2(340, 140, 320, 235), "panel:orders")
-    _hotspot(Rect2(125, 195, 220, 205), "page:pantry")
-    _hotspot(Rect2(340, 385, 360, 80), "page:recipes")
+    # Tight station hitboxes; avoid broad invisible rectangles over the room.
+    _hotspot(Rect2(735, 178, 145, 110), "page:kitchen")
+    _hotspot(Rect2(105, 120, 115, 145), "page:pantry")
+    _hotspot(Rect2(405, 240, 150, 58), "panel:orders")
 
 
 func _small_nav_button(rect, label, action, number):
