@@ -377,21 +377,22 @@ func _draw_inventory_panel() -> void:
         _text("Сумка пока пуста.",190,190,14,Color("#4d3329"))
 
 func _draw_recipes_panel() -> void:
-    _panel_hint("Выбери рецепт. Открытые блюда используют общий запас ингредиентов.")
-    var recipes = state.unlocked_recipes
+    _panel_hint("Рецепты открываются по мере роста уровня. Все ингредиенты берутся из общего склада.")
+    var recipes = Content.RECIPES.keys()
     for i in range(recipes.size()):
         var id = str(recipes[i])
-        if not Content.RECIPES.has(id):
-            continue
         var recipe: Dictionary = Content.RECIPES[id]
+        var unlocked = state.unlocked_recipes.has(id)
         var x = 170+(i%2)*315
         var y = 140+int(i/2)*83
         _card(Rect2(x,y,295,72),"")
         _dish_icon(Vector2(x+25,y+34),i)
-        _text(str(recipe["name"]),x+50,y+25,12,Color("#493129"))
+        _text(str(recipe["name"]),x+50,y+25,12,Color("#493129") if unlocked else Color("#81776a"))
         _text(str(recipe["description"]),x+50,y+43,8,Color("#816044"))
-        _text("Цена "+str(recipe["price"])+" • "+str(recipe["time"])+" мин.",x+50,y+58,8,Color("#886440"))
-        _button(Rect2(x+213,y+21,72,32),"ВЫБРАТЬ","recipe|"+id,Color("#94613d"),Color("#f7e3c2"))
+        _text("Цена "+str(recipe["price"])+" • ур. "+str(recipe["level"]),x+50,y+58,8,Color("#886440"))
+        var action = "recipe|"+id if unlocked else "recipe_unlock|"+id
+        var label = "ВЫБРАТЬ" if unlocked else "ОТКРЫТЬ"
+        _button(Rect2(x+213,y+21,72,32),label,action,Color("#94613d") if unlocked else Color("#77716a"),Color("#f7e3c2"))
 
 func _draw_kitchen_panel() -> void:
     _panel_hint("Прими заказ, проверь продукты, приготовь блюдо и отправь официанта к нужному столику.")
@@ -512,7 +513,8 @@ func _draw_shop_panel() -> void:
         _item_icon(Vector2(x+20,y+22),id)
         _text(str(Content.ITEMS[id]["name"]),x+40,y+19,10,Color("#493129"))
         _text(str(spec["price"])+" монет • запас "+str(spec["stock"]),x+40,y+34,8,Color("#815a3d"))
-        _button(Rect2(x+214,y+7,62,32),"+1","buy|"+id,Color("#98613d"),Color("#f7e3c2"))
+        _button(Rect2(x+142,y+7,62,32),"ПРОД.","sell|"+id,Color("#805543"),Color("#f7e3c2"))
+        _button(Rect2(x+212,y+7,64,32),"+1","buy|"+id,Color("#98613d"),Color("#f7e3c2"))
 
 func _draw_map_panel() -> void:
     _panel_hint("Перемещение между локациями не сбрасывает время, запасы и задания.")
@@ -741,6 +743,8 @@ func _do_action(action: String) -> void:
             serve_order()
         "buy":
             buy_item(arg,1)
+        "sell":
+            sell_item(arg,1)
         "hire":
             hire_staff(arg)
         "upgrade":
@@ -1254,6 +1258,19 @@ func buy_item(item_id: String, amount: int = 1) -> bool:
     state.progress["expenses_today"] = int(state.progress.get("expenses_today",0))+price
     state.add_item(item_id,amount)
     _say("Куплено: "+str(Content.ITEMS[item_id]["name"])+" × "+str(amount))
+    state.save_game()
+    return true
+
+func sell_item(item_id: String, amount: int = 1) -> bool:
+    if not Content.ITEMS.has(item_id) or not state.remove_item(item_id,amount):
+        _say("Нет такого предмета в сумке.")
+        return false
+    var unit_price = maxi(1,int(Content.ITEMS[item_id].get("price",1)*0.6))
+    var total = unit_price*amount
+    state.coins += total
+    state.progress["revenue_today"] = int(state.progress.get("revenue_today",0))+total
+    state.add_xp(2)
+    _say("Продано: "+str(Content.ITEMS[item_id]["name"])+" × "+str(amount)+" • "+str(total)+" монет")
     state.save_game()
     return true
 
