@@ -131,6 +131,7 @@ func _draw_world_props() -> void:
     var loc = GameState.current_location
     if loc == "farm":
         _draw_farm_plots()
+        _draw_farm_controls()
     elif loc == "coast":
         _draw_fishing_spot()
     elif loc == "cave":
@@ -152,13 +153,19 @@ func _draw_station_glow(position: Vector2, label: String, tint: Color) -> void:
     draw_circle(position,7,Color(tint.r,tint.g,tint.b,0.16))
     _small_tag(Rect2(position.x-34,position.y-57,68,16),label,tint)
 
+func _draw_farm_controls() -> void:
+    _button(Rect2(340,78,130,38),"МОРКОВЬ","farm_seed|carrot_seed",Color("#825b3c"),Color("#f8e6bf"))
+    _button(Rect2(480,78,130,38),"КАРТОФЕЛЬ","farm_seed|potato_seed",Color("#825b3c"),Color("#f8e6bf"))
+    _button(Rect2(620,78,130,38),"ЯГОДЫ","farm_seed|berry_seed",Color("#825b3c"),Color("#f8e6bf"))
+
 func _draw_farm_plots() -> void:
     for i in range(FARM_PLOTS.size()):
         var p: Vector2 = FARM_PLOTS[i]
         var plot: Dictionary = GameState.farm_plots[i]
         var rect = Rect2(p.x-21,p.y-12,42,25)
         draw_rect(Rect2(rect.position+Vector2(2,3),rect.size),Color(0,0,0,0.2))
-        draw_rect(rect,Color("#80553a"),Color("#513a2b"),false,1.0)
+        draw_rect(rect,Color("#80553a"))
+        draw_rect(rect,Color("#513a2b"),false,1.0)
         for k in range(5):
             draw_line(Vector2(rect.position.x+4,rect.position.y+4+k*4),Vector2(rect.end.x-4,rect.position.y+4+k*4),Color("#68462f"),1.0)
         if str(plot.get("crop","")) == "":
@@ -200,16 +207,18 @@ func _draw_mine_nodes() -> void:
 func _draw_cellar_vats() -> void:
     for i in range(3):
         var x = 172 + i*66
-        draw.ellipse if false else null
-        draw_rect(Rect2(x-17,140,34,46),Color("#9a623f"),Color("#3b2825"),true,2.0)
+        draw_rect(Rect2(x-17,140,34,46),Color("#9a623f"))
+        draw_rect(Rect2(x-17,140,34,46),Color("#3b2825"),false,2.0)
         draw_rect(Rect2(x-15,148,30,6),Color("#c39159"))
         draw_rect(Rect2(x-15,174,30,5),Color("#c39159"))
         _text_center("БРОДИТ",Rect2(x-25,190,50,12),7,Color("#f3d9aa"))
         _hit(Rect2(x-22,135,44,55),"cellar_vat|"+str(i))
 
 func _draw_festival_stall() -> void:
-    draw_rect(Rect2(372,168,216,126),Color("#6b3d30"),Color("#2d2225"),true,3.0)
-    draw_rect(Rect2(380,176,200,105),Color("#b1784d"),Color("#e0bd79"),false,2.0)
+    draw_rect(Rect2(372,168,216,126),Color("#6b3d30"))
+    draw_rect(Rect2(372,168,216,126),Color("#2d2225"),false,3.0)
+    draw_rect(Rect2(380,176,200,105),Color("#b1784d"))
+    draw_rect(Rect2(380,176,200,105),Color("#e0bd79"),false,2.0)
     _text_center("СТОЛ ЖЮРИ",Rect2(382,180,196,22),13,Color("#f7e3bd"))
     draw_circle(Vector2(480,233),27,Color("#a7c388"))
     draw_circle(Vector2(480,233),17,Color("#d7ad62"))
@@ -265,7 +274,8 @@ func _draw_guest_state(actor: Dictionary) -> void:
         return
     var pos: Vector2 = actor["position"]
     var symbol = "?" if state == "waiting" else ("…" if state == "waiting_food" else "✓")
-    draw_rect(Rect2(pos.x-10,pos.y-63,20,17),Color("#f7e4bf"),Color("#493128"),true,1.0)
+    draw_rect(Rect2(pos.x-10,pos.y-63,20,17),Color("#f7e4bf"))
+    draw_rect(Rect2(pos.x-10,pos.y-63,20,17),Color("#493128"),false,1.0)
     _text_center(symbol,Rect2(pos.x-9,pos.y-65,18,18),10,Color("#4a2a27"))
 
 func _draw_hud() -> void:
@@ -309,8 +319,10 @@ func _draw_panel() -> void:
     draw_rect(Rect2(0,0,960,540),Color(0.03,0.02,0.02,0.46))
     var rect = Rect2(142,72,676,382)
     _frame(rect,Color("#4a2a24"),Color("#e0b56d"))
-    draw_rect(Rect2(154,108,652,330),Color("#ebd6ab"),Color("#855638"),true,1.0)
-    draw_rect(Rect2(162,116,636,314),Color("#f1dfbd"),Color("#c2935b"),false,1.0)
+    draw_rect(Rect2(154,108,652,330),Color("#ebd6ab"))
+    draw_rect(Rect2(154,108,652,330),Color("#855638"),false,1.0)
+    draw_rect(Rect2(162,116,636,314),Color("#f1dfbd"))
+    draw_rect(Rect2(162,116,636,314),Color("#c2935b"),false,1.0)
     _text(_panel_title(),170,96,17,Color("#ffe1a0"))
     _button(Rect2(765,80,40,25),"×","close",Color("#9c4c42"),Color("#fff0d4"))
     match open_panel:
@@ -320,8 +332,11 @@ func _draw_panel() -> void:
         "orders": _draw_orders_panel()
         "quests": _draw_quests_panel()
         "staff": _draw_staff_panel()
+        "upgrades": _draw_upgrades_panel()
         "journal": _draw_journal_panel()
         "shop": _draw_shop_panel()
+        "craft": _draw_craft_panel()
+        "fishing": _draw_fishing_panel()
         "map": _draw_map_panel()
         "dialogue": _draw_dialogue_panel()
         "festival": _draw_festival_panel()
@@ -560,6 +575,55 @@ func _draw_cellar_panel() -> void:
 func _draw_report_panel() -> void:
     _draw_journal_panel()
 
+func _draw_upgrades_panel() -> void:
+    _panel_hint("Улучшай рабочие станции, склад, сад и гостевые комнаты.")
+    var specs = [["hearth","Очаг","Ускоряет приготовление",160],["pantry","Кладовая","Увеличивает запас хранения",130],["tables","Зал","Позволяет принимать больше гостей",210],["garden","Сад","Повышает урожай",145],["rooms","Комнаты","Приносят доход за ночёвки",180]]
+    for i in range(specs.size()):
+        var s = specs[i]
+        var x = 170+(i%2)*310
+        var y = 145+int(i/2)*83
+        _card(Rect2(x,y,292,70),"")
+        _text(str(s[1])+" • ур. "+str(GameState.upgrades.get(s[0],0)),x+12,y+25,11,Color("#493129"))
+        _text(str(s[2]),x+12,y+43,8,Color("#815a3d"))
+        _button(Rect2(x+196,y+16,85,36),"УЛУЧШИТЬ","upgrade|"+str(s[0]),Color("#98613d"),Color("#f7e3c2"))
+
+
+func _draw_craft_panel() -> void:
+    _panel_hint("Мастерская превращает материалы в полезные предметы и украшения.")
+    var plans = [
+        ["bait_bundle","Набор наживки","wood",1,"herb",1,14],
+        ["herb_bundle","Связка трав","herb",2,"berries",1,1],
+        ["sturdy_table","Крепкий стол","wood",6,"stone",2,1],
+        ["lantern","Фонарь","wood",3,"iron_ore",1,1]
+    ]
+    for i in range(plans.size()):
+        var p = plans[i]
+        var x = 174+(i%2)*310
+        var y = 145+int(i/2)*90
+        _card(Rect2(x,y,292,78),"")
+        _text(str(p[1]),x+13,y+23,12,Color("#493129"))
+        _text(str(Content.ITEMS[p[2]]["name"])+" × "+str(p[3])+"  •  "+str(Content.ITEMS[p[4]]["name"])+" × "+str(p[5]),x+13,y+43,8,Color("#815a3d"))
+        _button(Rect2(x+190,y+48,88,26),"СОЗДАТЬ","make|"+str(p[0]),Color("#98613d"),Color("#f7e3c2"))
+
+
+func _draw_fishing_panel() -> void:
+    _panel_hint("Рыбалка зависит от наживки, времени суток и погоды. Улов можно приготовить или продать.")
+    _card(Rect2(180,145,580,105),"УДОЧКА")
+    var mode = str(fishing["mode"])
+    var status = "Готов к забросу" if mode == "ready" else ("Леска в воде…" if mode=="waiting" else ("КЛЮЁТ! ПОДСЕКАЙ!" if mode=="bite" else "Выбери место у воды"))
+    _text(status,205,190,14,Color("#493129"))
+    if mode == "waiting":
+        _bar(Rect2(205,209,520,14),clampf(1.0-float(fishing["timer"])/7.0,0.0,1.0))
+        _text("Ожидание поклёвки",205,239,9,Color("#815a3d"))
+    if mode == "ready":
+        _button(Rect2(205,275,520,46),"ЗАБРОСИТЬ УДОЧКУ","fish_cast",Color("#587f83"),Color("#f7e3c2"))
+    elif mode == "bite":
+        _button(Rect2(205,275,520,46),"ПОДСЕЧЬ!","fish_reel",Color("#b16c42"),Color("#fff0d2"))
+    else:
+        _button(Rect2(205,275,520,46),"ВЫБРАТЬ МЕСТО","fish_open",Color("#76503a"),Color("#f7e3c2"))
+    _text("Наживка: "+str(GameState.inventory.get("bait",0))+" • Силы: "+str(GameState.stamina)+"/"+str(GameState.max_stamina),205,352,10,Color("#815a3d"))
+
+
 func _draw_help_panel() -> void:
     _panel_hint("Большая игра о таверне, которая живёт вместе с окрестностями.")
     var lines = [
@@ -612,6 +676,9 @@ func _add_world_hitboxes() -> void:
         for i in range(FARM_PLOTS.size()):
             var p: Vector2 = FARM_PLOTS[i]
             _hit(Rect2(p.x-22,p.y-20,44,48),"farm_plot|"+str(i))
+        _hit(Rect2(340,78,130,38),"farm_seed|carrot_seed")
+        _hit(Rect2(480,78,130,38),"farm_seed|potato_seed")
+        _hit(Rect2(620,78,130,38),"farm_seed|berry_seed")
     elif loc == "coast":
         _hit(Rect2(280,150,130,110),"fish_open")
     elif loc == "cave":
@@ -695,14 +762,21 @@ func _do_action(action: String) -> void:
         "farm_plot":
             interact_farm(int(arg))
         "fish_open":
-            open_panel = "help" if fishing["mode"] == "idle" else "help"
             if fishing["mode"] == "idle":
                 fishing["mode"] = "ready"
-                _say("Место для рыбалки найдено. Открой сумку и проверь наживку.")
+            open_panel = "fishing"
+            _say("Место для рыбалки найдено. Подготовь наживку и забрось леску.")
         "fish_cast":
             cast_line()
+            open_panel = "fishing"
         "fish_reel":
             reel_fish()
+            open_panel = "fishing"
+        "farm_seed":
+            selected_seed = arg
+            _say("Выбрано: "+str(Content.ITEMS.get(arg,{"name":arg})["name"]))
+        "make":
+            craft_item(arg)
         "mine":
             mine_node(int(arg))
         "open_shop":
@@ -1209,6 +1283,25 @@ func buy_upgrade(key: String) -> bool:
     GameState.add_xp(15)
     return true
 
+func craft_item(plan_id: String) -> bool:
+    var plans = {
+        "bait_bundle":{"cost":{"wood":1,"herb":1},"result":"bait","amount":3},
+        "herb_bundle":{"cost":{"herb":2,"berries":1},"result":"herb","amount":4},
+        "sturdy_table":{"cost":{"wood":6,"stone":2},"result":"wood","amount":2},
+        "lantern":{"cost":{"wood":3,"iron_ore":1},"result":"crystal","amount":1}
+    }
+    if not plans.has(plan_id):
+        return false
+    var plan: Dictionary = plans[plan_id]
+    if not GameState.consume_items(plan["cost"]):
+        _say("Не хватает материалов.")
+        return false
+    GameState.add_item(str(plan["result"]),int(plan["amount"]))
+    GameState.update_progress("crafted",1)
+    GameState.add_xp(8)
+    _say("Изготовлено: "+plan_id)
+    return true
+
 func start_brew(item_id: String) -> void:
     if item_id not in ["ale","mead"]:
         return
@@ -1335,15 +1428,19 @@ func _frame(rect: Rect2, fill: Color, border: Color) -> void:
 
 func _card(rect: Rect2, title: String) -> void:
     draw_rect(Rect2(rect.position+Vector2(2,3),rect.size),Color(0,0,0,0.12))
-    draw_rect(rect,Color("#dbc29a"),Color("#956342"),true,1.0)
-    draw_rect(rect.grow(-3),Color("#f0ddba"),Color("#c49a68"),false,1.0)
+    draw_rect(rect,Color("#dbc29a"))
+    draw_rect(rect,Color("#956342"),false,1.0)
+    draw_rect(rect.grow(-3),Color("#f0ddba"))
+    draw_rect(rect.grow(-3),Color("#c49a68"),false,1.0)
     if title != "":
         _text(title,rect.position.x+10,rect.position.y+17,9,Color("#795038"))
 
 func _button(rect: Rect2, label: String, action: String, fill: Color, text_color: Color) -> void:
     draw_rect(Rect2(rect.position+Vector2(2,3),rect.size),Color(0,0,0,0.22))
-    draw_rect(rect,Color("#352124"),Color("#d8ad68"),true,1.0)
-    draw_rect(rect.grow(-3),fill,Color("#80513b"),true,1.0)
+    draw_rect(rect,Color("#352124"))
+    draw_rect(rect,Color("#d8ad68"),false,1.0)
+    draw_rect(rect.grow(-3),fill)
+    draw_rect(rect.grow(-3),Color("#80513b"),false,1.0)
     draw_line(Vector2(rect.position.x+6,rect.position.y+4),Vector2(rect.end.x-6,rect.position.y+4),Color(1,0.9,0.7,0.2),1.0)
     _text_center(label,rect,9,text_color)
     _hit(rect,action)
@@ -1379,7 +1476,8 @@ func _wrap_text(value: String, x: float, y: float, max_width: float, size: int, 
         _text(line,x,line_y,size,color)
 
 func _small_tag(rect: Rect2, text: String, tint: Color) -> void:
-    draw_rect(rect,Color("#382724"),tint,true,1.0)
+    draw_rect(rect,Color("#382724"))
+    draw_rect(rect,tint,false,1.0)
     _text_center(text,rect,7,Color("#f7e3c0"))
 
 func _bar(rect: Rect2, value: float) -> void:
