@@ -49,6 +49,7 @@ jobs:
           cp game/project.godot "$PROJECT_DIR/project.godot"
           cp game/scenes/main.tscn "$PROJECT_DIR/scenes/main.tscn"
           cp game/scripts/game.gd "$PROJECT_DIR/scripts/game.gd"
+          cp game/README_RU.txt "$PROJECT_DIR/README_RU.txt"
           test -s "$PROJECT_DIR/scripts/game.gd"
           python tools/build_room_layers.py --input "$PROJECT_DIR/assets/tavern_empty.png" --output "$PROJECT_DIR/assets/tavern_foreground.png"
           test -s "$PROJECT_DIR/assets/tavern_foreground.png"
