@@ -132,8 +132,13 @@ func _run():
         "speed":56.0,"timer":0.0,"phase":0.0,"tint":Color.WHITE
     }]
     game.selected_recipe = "stew"
+    var meat_before = int(state.inventory.get("meat",0))
+    var potato_before = int(state.inventory.get("potato",0))
+    var carrot_before = int(state.inventory.get("carrot",0))
     _check(game.begin_cooking(), "kitchen starts an order with enough ingredients")
-    _check(not state.has_items({"meat":1,"potato":1,"carrot":1}), "cooking consumes its ingredients")
+    _check(int(state.inventory.get("meat",0)) == meat_before-1, "cooking consumes one meat")
+    _check(int(state.inventory.get("potato",0)) == potato_before-1, "cooking consumes one potato")
+    _check(int(state.inventory.get("carrot",0)) == carrot_before-1, "cooking consumes one carrot")
     state.cooking = {"active":false,"recipe":"stew","progress":8.0,"quality":1.0,"ready":true}
     state.add_item("stew",1)
     var money_before = state.coins
