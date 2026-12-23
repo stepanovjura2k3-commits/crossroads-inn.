@@ -310,9 +310,9 @@ func _draw_location_bar() -> void:
 
 func _draw_side_bar() -> void:
     # Compact side tabs; no large tutorial card over the room.
-    var labels = [["ДЕЛА","panel|quests"],["ЛЮДИ","panel|staff"],["МАГАЗИН","panel|shop"],["КАРТА","panel|map"]]
+    var labels = [["ДЕЛА","panel|quests"],["ЛЮДИ","panel|staff"],["МАСТЕР","panel|craft"],["МАГАЗИН","panel|shop"],["КАРТА","panel|map"]]
     for i in range(labels.size()):
-        var rect = Rect2(858,78+i*45,94,38)
+        var rect = Rect2(858,78+i*43,94,36)
         _button(rect,str(labels[i][0]),str(labels[i][1]),Color("#70432d"),Color("#f5dfb6"))
 
 func _draw_panel() -> void:
@@ -1138,7 +1138,7 @@ func _process_fishing(delta: float) -> void:
         if float(fishing["timer"]) <= 0.0:
             fishing["mode"] = "bite"
             _say("Поклёвка! Нажми «Подсечь», пока рыба не сорвалась.")
-            open_panel = "help"
+            open_panel = "fishing"
 
 func cast_line() -> bool:
     if str(fishing["mode"]) != "ready":
@@ -1403,7 +1403,8 @@ func _get_active_order() -> Dictionary:
     return GameState.orders[_find_order(GameState.active_order_id)] if _find_order(GameState.active_order_id)>=0 else {}
 
 func _status_name(status: String) -> String:
-    return {"waiting":"ЖДЁТ ЗАКАЗ","waiting_food":"ГОТОВИМ","in_delivery":"НЕСУТ","eating":"ЕСТ","arriving":"ВХОДИТ"} .get(status,status.to_upper())
+    var names = {"waiting":"ЖДЁТ ЗАКАЗ","waiting_food":"ГОТОВИМ","in_delivery":"НЕСУТ","eating":"ЕСТ","arriving":"ВХОДИТ"}
+    return str(names.get(status,status.to_upper()))
 
 func _on_notification(message: String) -> void:
     _say(message)
