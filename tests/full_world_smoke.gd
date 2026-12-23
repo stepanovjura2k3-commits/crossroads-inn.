@@ -10,7 +10,13 @@ func _initialize():
     call_deferred("_run")
 
 func _run():
-    state = root.get_node("GameState")
+    state = root.get_node_or_null("GameState")
+    if state == null:
+        printerr("FAIL: GameState autoload is missing from SceneTree")
+        failures += 1
+        quit(1)
+        return
+    print("TEST_STAGE: state-ready")
     # Keep tests deterministic and isolated from an existing user save.
     state.day = 1
     state.weekday = 0
@@ -44,7 +50,7 @@ func _run():
     var game = GameRootScript.new()
     game.set_process(false)
     root.add_child(game)
-    await process_frame
+    print("TEST_STAGE: game-root-ready")
 
     _check(game.actor_list.size() >= 3, "tavern opens with core staff")
     _check(game.world_textures.size() >= 7, "all seven world backdrops load")
@@ -52,12 +58,14 @@ func _run():
     _check(Content.RECIPES.size() >= 6, "recipe book has six original recipes")
     _check(Content.QUESTS.size() >= 6, "world quest chain is available")
 
+    print("TEST_STAGE: content-loaded")
     # Shop / shared inventory.
     var coins_before = state.coins
     _check(game.buy_item("carrot_seed",1), "market purchase succeeds")
     _check(state.coins == coins_before-5, "market charges the correct amount")
     _check(int(state.inventory.get("carrot_seed",0)) == 7, "purchased seed enters shared inventory")
 
+    print("TEST_STAGE: economy-passed")
     # Farm planting, growth and harvest.
     game.interact_farm(0)
     _check(str(state.farm_plots[0]["crop"]) == "carrot", "seed is planted in the selected plot")
@@ -67,6 +75,7 @@ func _run():
     _check(int(state.inventory.get("carrot",0)) == carrots_before+1, "mature crop is harvested into inventory")
     _check(int(state.progress.get("harvested",0)) == 1, "harvest advances the farm quest")
 
+    print("TEST_STAGE: farm-passed")
     # Fishing mini-game.
     game.fishing["mode"] = "bite"
     var fish_before = int(state.inventory.get("fish",0))
@@ -74,6 +83,7 @@ func _run():
     _check(int(state.inventory.get("fish",0)) == fish_before+1 or int(state.inventory.get("crystal",0)) > 0, "fish catch adds a resource")
     _check(int(state.progress.get("fish_caught",0)) == 1, "catch advances the fishing quest")
 
+    print("TEST_STAGE: fishing-passed")
     # Mine nodes and tools consume stamina.
     game._reset_mine_nodes()
     var stamina_before = state.stamina
@@ -81,18 +91,21 @@ func _run():
     _check(state.stamina == stamina_before-12, "mining consumes stamina")
     _check(int(state.progress.get("ore_mined",0)) > 0, "mining advances the cave quest")
 
+    print("TEST_STAGE: mine-passed")
     # Villager relationship / dialogue.
     var relation_before = int(state.town_relationships["mara"])
     game.talk_to_npc("mara")
     _check(int(state.town_relationships["mara"]) == relation_before+1, "conversation increases neighbour trust")
     _check(int(state.progress.get("people_met",0)) == 1, "conversation advances the social quest")
 
+    print("TEST_STAGE: dialogue-passed")
     # Workshop consumes ingredients and produces an item.
     var bait_before = int(state.inventory.get("bait",0))
     _check(game.craft_item("bait_bundle"), "workshop recipe can be crafted")
     _check(int(state.inventory.get("bait",0)) == bait_before+3, "crafted bait enters inventory")
     _check(int(state.progress.get("crafted",0)) == 1, "crafting increments progress")
 
+    print("TEST_STAGE: crafting-passed")
     # Cellar fermentation occupies a vat and eventually produces a drink.
     game.cellar_batches.clear()
     game.start_brew("ale")
@@ -101,6 +114,7 @@ func _run():
     game._process_cellar(0.1)
     _check(int(state.inventory.get("ale",0)) == 1, "finished fermentation adds a drink to inventory")
 
+    print("TEST_STAGE: cellar-passed")
     # A complete tavern order: accept -> cook -> server delivers -> guest eats -> pays -> leaves.
     var order_id = 777
     state.orders = [{
@@ -143,6 +157,7 @@ func _run():
             break
     _check(game._find_visitor(order_id) < 0, "guest exits and frees the seat")
 
+    print("TEST_STAGE: tavern-loop-passed")
     # Timed fair and end-of-day finance.
     state.start_festival()
     _check(bool(state.current_event["active"]), "festival can start with a countdown")
@@ -155,6 +170,7 @@ func _run():
     state.next_day()
     _check(state.day == 2 and not state.day_closed, "next day advances the calendar")
 
+    print("TEST_STAGE: world-economy-passed")
     game.queue_free()
     if failures == 0:
         print("FULL_WORLD_SMOKE: PASS")
