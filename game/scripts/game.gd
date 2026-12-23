@@ -7,6 +7,8 @@ const NPC_ATLAS = preload("res://assets/tavern_characters.png")
 # Visual seating anchors sit behind each table. Their navigation cells are
 # explicit exceptions so guests can reach the seat without crossing furniture.
 const TABLE_SEATS = [Vector2(250, 345), Vector2(500, 360), Vector2(760, 350)]
+const GUEST_APPROACH = [Vector2(250, 288), Vector2(500, 300), Vector2(760, 290)]
+const WAITER_SERVICE_POINTS = [Vector2(280, 420), Vector2(530, 445), Vector2(790, 430)]
 const GUEST_ENTRY = Vector2(870, 450)
 const WAITER_STATION = Vector2(585, 440)
 const COOK_STATION = Vector2(770, 262)
@@ -331,7 +333,7 @@ func _choose_free_seat():
 
 
 func _guest_path_for_seat(seat_index):
-    return _build_nav_path(GUEST_ENTRY, _table_position(seat_index))
+    return _build_nav_path(GUEST_ENTRY, GUEST_APPROACH[posmod(int(seat_index), GUEST_APPROACH.size())])
 
 
 func _waiter_path_for_seat(seat_index):
@@ -339,8 +341,7 @@ func _waiter_path_for_seat(seat_index):
 
 
 func _service_position_for_seat(seat_index):
-    var seat = _table_position(seat_index)
-    return seat + Vector2(20.0, 70.0)
+    return WAITER_SERVICE_POINTS[posmod(int(seat_index), WAITER_SERVICE_POINTS.size())]
 
 
 func _world_to_nav_cell(position: Vector2) -> Vector2i:
@@ -464,6 +465,8 @@ func _spawn_guest_actor(order_id, guest_name, seat_index, already_seated = false
     var initial_state = "waiting" if already_seated else "arriving"
     # Keep the route even for restored seated visitors so they can walk out along the aisle.
     var path = _guest_path_for_seat(seat_index)
+    if already_seated:
+        path.append(seat)
 
     var tint = Color.WHITE
     if int(order_id) % 3 == 1:
@@ -573,7 +576,12 @@ func _advance_guest_actors(delta):
 
         if state == "arriving":
             if _advance_actor_path(actor, delta):
-                actor["position"] = actor["seat"]
+                actor["state"] = "sitting_down"
+                actor["target"] = actor["seat"]
+                actor["walking"] = true
+        elif state == "sitting_down":
+            if _move_actor(actor, actor["seat"], delta):
+                actor["path"].append(actor["seat"])
                 actor["state"] = "waiting"
                 actor["walking"] = false
                 _say(str(actor["name"]) + " занял место за столом.")
