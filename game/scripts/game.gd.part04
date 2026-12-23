@@ -1,0 +1,332 @@
+func _staff_card(rect, title, description, role, price):
+    _card(rect, title)
+    _draw_person_icon(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + 91))
+    _text_center(description, Rect2(rect.position.x + 8, rect.position.y + 131, rect.size.x - 16, 25), 10, INK)
+    _text_center("Нанято: " + str(staff[role]), Rect2(rect.position.x + 8, rect.position.y + 157, rect.size.x - 16, 20), 11, Color("#855536"))
+    _button(Rect2(rect.position.x + 12, rect.position.y + 190, rect.size.x - 24, 38), "НАНЯТЬ • " + str(price), "hire:" + str(role), Color("#bd8147"), PAPER)
+
+
+func _draw_upgrade_panel():
+    _panel_heading("Сначала открой двери, затем постепенно улучшай каждый уголок.")
+    _upgrade_card(Rect2(168, 151, 190, 244), "КАМИН", "Готовка быстрее.", "hearth", 55)
+    _upgrade_card(Rect2(374, 151, 190, 244), "КЛАДОВАЯ", "Больше продуктов.", "pantry", 45)
+    _upgrade_card(Rect2(580, 151, 190, 244), "ОБЕДЕННЫЙ ЗАЛ", "Больше гостей.", "tables", 65)
+
+
+func _upgrade_card(rect, title, description, key, price):
+    _card(rect, title)
+    _draw_upgrade_icon(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + 93), key)
+    _text_center(description, Rect2(rect.position.x + 8, rect.position.y + 133, rect.size.x - 16, 24), 10, INK)
+    _text_center("Уровень " + str(upgrades[key]), Rect2(rect.position.x + 8, rect.position.y + 157, rect.size.x - 16, 20), 11, Color("#855536"))
+    _button(Rect2(rect.position.x + 12, rect.position.y + 190, rect.size.x - 24, 38), "УЛУЧШИТЬ • " + str(price), "upgrade:" + str(key), Color("#bd8147"), PAPER)
+
+
+func _draw_market_panel():
+    _panel_heading("Поставщики привезут свежие продукты. Покупки доступны в кладовой.")
+    _card(Rect2(180, 160, 570, 190), "ТОРГОВЕЦ У СТАРОГО МОСТА")
+    _text_center("Сегодня рынок работает до заката.", Rect2(200, 218, 530, 24), 15, INK)
+    _text_center("Открой кладовую, чтобы купить ингредиенты для блюд.", Rect2(200, 248, 530, 22), 11, Color("#855536"))
+    _button(Rect2(330, 290, 270, 42), "ПЕРЕЙТИ К ЗАПАСАМ", "panel:pantry", Color("#bd8147"), PAPER)
+
+
+func _draw_guests_panel():
+    _panel_heading("Посетители приходят, выбирают столик и ждут свой заказ.")
+    _card(Rect2(180, 150, 565, 235), "ЗАЛ СЕЙЧАС")
+    _text("В трактире: " + str(visitor_actors.size()), 204, 198, 13, INK)
+    _text("Ожидают блюда: " + str(orders.size()), 204, 224, 12, Color("#855536"))
+    _text("Обслужено сегодня: " + str(guests_served), 204, 250, 12, Color("#855536"))
+    _text("Репутация: " + str(reputation) + " / 10", 204, 276, 12, Color("#855536"))
+    var visible_count = min(orders.size(), 4)
+    for i in range(visible_count):
+        var order = orders[i]
+        var guest_y = 310 + i * 19
+        var recipe_name = str(RECIPES[str(order["recipe"])]["name"])
+        _text(str(order["guest"]) + " — " + recipe_name, 204, guest_y, 10, INK)
+
+
+func _draw_events_panel():
+    if is_tavern_open:
+        _panel_heading("Первый рабочий день. Закрой двери, когда закончишь обслуживание.")
+        _card(Rect2(180, 160, 565, 185), "СЕГОДНЯ В ТРАКТИРЕ")
+        _text("• Гости приходят автоматически и занимают свободные места.", 204, 218, 12, INK)
+        _text("• Прими заказ, приготовь блюдо и отправь официантку.", 204, 250, 12, INK)
+        _text("• Завершить день можно, когда все гости ушли.", 204, 282, 12, INK)
+        _button(Rect2(320, 365, 290, 42), "ЗАКРЫТЬ ТРАКТИР И СМЕНУ", "end_day", RED, PAPER)
+    else:
+        _panel_heading("День закрыт. Посмотри отчёт и начни следующую смену.")
+        _card(Rect2(180, 160, 565, 185), "СЛЕДУЮЩИЙ ДЕНЬ")
+        _text_center("Смена завершена. Все итоги сохранены.", Rect2(200, 220, 525, 26), 14, INK)
+        _button(Rect2(320, 365, 290, 42), "ОТКРЫТЬ ТРАКТИР", "new_day", GREEN, INK)
+
+func _draw_diary_panel():
+    _panel_heading("Краткая летопись хозяйства и итоги последней смены.")
+    _card(Rect2(180, 155, 565, 200), "ДНЕВНИК ХОЗЯИНА")
+    _text("Текущий день: " + str(day), 204, 218, 14, INK)
+    _text("Гостей обслужено: " + str(guests_served), 204, 252, 12, INK)
+    _text("Гостей потеряно: " + str(guests_lost_today), 204, 281, 12, INK)
+    _text("Выручка: " + str(coins_earned) + " монет", 204, 310, 12, Color("#855536"))
+    _button(Rect2(590, 365, 170, 42), "ОТЧЁТ", "panel:stats", Color("#bd8147"), PAPER)
+
+func _draw_stats_panel():
+    _panel_heading("Выручка и расходы рассчитываются по реальным операциям смены.")
+    _card(Rect2(180, 150, 565, 250), "ОТЧЁТ ПО СМЕНЕ")
+    if is_tavern_open:
+        _text("ДЕНЬ " + str(day) + " • ТЕКУЩАЯ СМЕНА", 204, 190, 11, Color("#855536"))
+        _stat_line(204, 230, "Выручка", str(coins_earned) + " мон.")
+        _stat_line(204, 260, "Закупки и улучшения", str(expenses_today) + " мон.")
+        _stat_line(204, 290, "Гостей обслужено", str(guests_served))
+        _stat_line(204, 320, "Гостей потеряно", str(guests_lost_today))
+        return
+    var report = last_day_report
+    if report.is_empty():
+        _text_center("Итоговый отчёт появится после закрытия первой смены.", Rect2(195, 220, 535, 36), 13, INK)
+        return
+    _text("ДЕНЬ " + str(report.get("day", day - 1)), 204, 190, 11, Color("#855536"))
+    _stat_line(204, 220, "Выручка", str(report.get("revenue", 0)) + " мон.")
+    _stat_line(204, 247, "Закупки и улучшения", str(report.get("expenses", 0)) + " мон.")
+    _stat_line(204, 274, "Зарплаты", str(report.get("wages", 0)) + " мон.")
+    _stat_line(204, 301, "Чистый результат", str(report.get("profit", 0)) + " мон.")
+    _stat_line(204, 328, "Гости: обслужено / потеряно", str(report.get("served", 0)) + " / " + str(report.get("lost", 0)))
+    _button(Rect2(310, 365, 300, 42), "ОТКРЫТЬ СЛЕДУЮЩИЙ ДЕНЬ", "new_day", GREEN, INK)
+
+func _stat_line(x, y, label, value):
+    _text(label, x, y, 12, INK)
+    _text(value, 710, y, 12, Color("#855536"), true)
+
+
+func _draw_settings_panel():
+    _panel_heading("Прогресс сохраняется автоматически на этом устройстве.")
+    _card(Rect2(180, 166, 565, 160), "СОХРАНЕНИЕ")
+    _text_center("Текущий день: " + str(day), Rect2(205, 215, 510, 25), 14, INK)
+    _button(Rect2(310, 270, 300, 42), "СОХРАНИТЬ СЕЙЧАС", "save", Color("#bd8147"), PAPER)
+
+
+func _panel_heading(text):
+    _text(text, 169, 125, 10, Color("#70462e"))
+
+
+# ------------------------------------------------------------
+# PIXEL-INSPIRED UI DRAWING HELPERS.
+# ------------------------------------------------------------
+
+func _frame(rect, fill, border):
+    draw_rect(Rect2(rect.position + Vector2(3, 4), rect.size), Color(0, 0, 0, 0.52))
+    draw_rect(rect, Color("#211318"))
+    draw_rect(rect.grow(-2), border)
+    draw_rect(rect.grow(-5), fill)
+    draw_rect(rect.grow(-8), Color(fill.r * 0.82, fill.g * 0.82, fill.b * 0.82, 1.0), false, 1.0)
+    draw_rect(Rect2(rect.position.x + 7, rect.position.y + 7, rect.size.x - 14, 2), Color(1, 0.82, 0.50, 0.22))
+    draw_circle(rect.position + Vector2(7, 7), 2.3, GOLD_LIGHT)
+    draw_circle(Vector2(rect.end.x - 7, rect.position.y + 7), 2.3, GOLD_LIGHT)
+    draw_circle(Vector2(rect.position.x + 7, rect.end.y - 7), 2.3, GOLD_LIGHT)
+    draw_circle(rect.end - Vector2(7, 7), 2.3, GOLD_LIGHT)
+
+
+func _card(rect, title):
+    _frame(rect, Color("#f0d7a8"), Color("#92552f"))
+    if title != "":
+        _text(title, rect.position.x + 13, rect.position.y + 23, 10, Color("#80502f"))
+        draw_line(Vector2(rect.position.x + 12, rect.position.y + 29), Vector2(rect.end.x - 12, rect.position.y + 29), Color("#b17b4b"), 1.0)
+
+
+func _button(rect, label, action, fill, text_color):
+    _frame(rect, fill, GOLD)
+    _text_center(label, rect, 10, text_color)
+    hitboxes.append({"rect": rect, "action": action})
+
+
+func _draw_button_gleam(rect):
+    draw_line(Vector2(rect.position.x + 9, rect.position.y + 5), Vector2(rect.end.x - 9, rect.position.y + 5), Color(1, 0.9, 0.65, 0.24), 1.0)
+
+
+func _text(value, x, y, size, color, right_aligned = false):
+    var text = str(value)
+    var draw_x = float(x)
+    if right_aligned:
+        var measured = ui_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
+        draw_x -= measured
+    draw_string(ui_font, Vector2(draw_x, float(y)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), color)
+
+
+func _text_center(value, rect, size, color):
+    var text = str(value)
+    var measured = ui_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size)).x
+    var x = rect.position.x + maxf(3.0, (rect.size.x - measured) / 2.0)
+    var y = rect.position.y + rect.size.y / 2.0 + float(size) * 0.34
+    draw_string(ui_font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), color)
+
+
+func _draw_item_icon(pos, item):
+    var color = Color("#bd6640")
+    if item == "Картофель":
+        color = Color("#b99657")
+    elif item == "Морковь":
+        color = Color("#e78b3c")
+    elif item == "Грибы":
+        color = Color("#b67865")
+    elif item == "Мука":
+        color = Color("#ead9b5")
+    elif item == "Ягоды":
+        color = Color("#8f4967")
+    draw_circle(pos, 13, Color("#70432d"))
+    draw_circle(pos, 10, color)
+    draw_circle(pos + Vector2(-3, -3), 3, Color(1, 1, 1, 0.25))
+
+
+func _draw_dish_icon(pos, index):
+    draw_circle(pos, 17, Color("#9e7447"))
+    draw_circle(pos, 13, Color("#f1e0bb"))
+    var colors = [Color("#ac643d"), Color("#85945d"), Color("#d7a44d"), Color("#9b704b"), Color("#a44f6b")]
+    draw_circle(pos, 7, colors[index % colors.size()])
+
+
+func _draw_person_icon(pos):
+    draw_circle(pos, 15, Color("#9b6946"))
+    draw_circle(pos + Vector2(0, -6), 6, Color("#e3b58a"))
+    draw_rect(Rect2(pos.x - 8, pos.y + 1, 16, 10), Color("#6b5260"))
+
+
+func _draw_upgrade_icon(pos, key):
+    if key == "hearth":
+        draw_rect(Rect2(pos.x - 18, pos.y - 13, 36, 26), Color("#7d5743"))
+        draw_circle(pos, 10, Color("#e17a38"))
+        draw_circle(pos + Vector2(0, 3), 5, Color("#ffd46d"))
+    elif key == "pantry":
+        draw_rect(Rect2(pos.x - 17, pos.y - 16, 34, 32), Color("#94633e"))
+        draw_line(pos + Vector2(-17, 0), pos + Vector2(17, 0), GOLD, 3.0)
+        draw_line(pos + Vector2(0, -16), pos + Vector2(0, 16), GOLD, 3.0)
+    else:
+        draw_rect(Rect2(pos.x - 19, pos.y - 7, 38, 14), Color("#98633c"))
+        draw_rect(Rect2(pos.x - 13, pos.y - 15, 5, 28), Color("#b27a4b"))
+        draw_rect(Rect2(pos.x + 8, pos.y - 15, 5, 28), Color("#b27a4b"))
+
+
+func _bar(rect, ratio):
+    draw_rect(rect, Color("#563a2c"))
+    var width = (rect.size.x - 4.0) * clampf(ratio, 0.0, 1.0)
+    draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2(width, rect.size.y - 4.0)), GOLD)
+    draw_rect(rect, Color("#92552f"), false, 1.0)
+
+
+func _hotspot(rect, action):
+    hitboxes.append({"rect": rect, "action": action})
+
+
+# ------------------------------------------------------------
+# INPUT AND GAMEPLAY.
+# ------------------------------------------------------------
+
+func _input(event):
+    if event is InputEventScreenTouch and event.pressed:
+        _handle_tap(event.position)
+    elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        _handle_tap(event.position)
+
+
+func _handle_tap(pos):
+    for i in range(hitboxes.size() - 1, -1, -1):
+        var item = hitboxes[i]
+        if item["rect"].has_point(pos):
+            _do_action(str(item["action"]))
+            get_viewport().set_input_as_handled()
+            queue_redraw()
+            return
+
+
+func _do_action(action):
+    if action.begins_with("page:"):
+        current_page = action.trim_prefix("page:")
+        active_panel = "" if current_page == "tavern" else current_page
+        return
+    if action.begins_with("panel:"):
+        active_panel = action.trim_prefix("panel:")
+        return
+    if action == "close":
+        active_panel = ""
+        current_page = "tavern"
+        return
+    if action == "pause":
+        paused = not paused
+        _say("Время остановлено." if paused else "Трактир снова работает.")
+        return
+    if action == "save":
+        _save_game()
+        _say("Прогресс сохранён.")
+        return
+    if action == "new_day":
+        _start_new_day()
+        return
+    if action.begins_with("recipe:") or action.begins_with("choose:"):
+        var recipe_key = action.get_slice(":", 1)
+        if not RECIPES.has(recipe_key):
+            return
+        if active_order_id >= 0 or is_cooking or dish_ready:
+            _say("Сначала заверши текущий заказ.")
+            return
+        selected_recipe = recipe_key
+        ingredients_prepared = false
+        is_cooking = false
+        dish_ready = false
+        cook_progress = 0.0
+        current_page = "kitchen"
+        active_panel = "kitchen"
+        _say("Выбран рецепт: " + str(RECIPES[selected_recipe]["name"]))
+        return
+    if action.begins_with("order:"):
+        var requested_order_id = int(action.trim_prefix("order:"))
+        var order_index = _find_order(requested_order_id)
+        if order_index < 0:
+            return
+        if not is_tavern_open or str(orders[order_index].get("status", "waiting")) != "waiting":
+            return
+        if active_order_id >= 0 or is_cooking or dish_ready:
+            _say("Сначала закончи уже принятый заказ.")
+            return
+        active_order_id = requested_order_id
+        selected_recipe = str(orders[order_index]["recipe"])
+        orders[order_index]["status"] = "waiting_food"
+        _set_guest_actor_state(active_order_id, "waiting_food")
+        ingredients_prepared = false
+        is_cooking = false
+        dish_ready = false
+        cook_progress = 0.0
+        current_page = "kitchen"
+        active_panel = "kitchen"
+        _say("Заказ принят. Приготовь: " + str(RECIPES[selected_recipe]["name"]))
+        return
+    if action == "prepare":
+        if _has_ingredients(selected_recipe):
+            ingredients_prepared = true
+            _say("Продукты подготовлены. Можно ставить блюдо на огонь.")
+        else:
+            _say("Не хватает продуктов. Загляни в запасы.")
+        return
+    if action == "start":
+        if ingredients_prepared and _has_ingredients(selected_recipe) and active_order_id >= 0:
+            _consume_ingredients(selected_recipe)
+            is_cooking = true
+            dish_ready = false
+            cook_progress = 0.0
+            _say("Готовка началась! Следи за огнём.")
+        else:
+            _say("Прими заказ и подготовь продукты перед готовкой.")
+        return
+    if action == "finish":
+        var duration = float(RECIPES[selected_recipe]["time"])
+        if cook_progress < duration * 0.70:
+            dish_quality = 0.55
+            _say("Блюдо немного недоготовлено.")
+        elif cook_progress <= duration * 1.15:
+            dish_quality = 1.0
+            _say("Идеально! Золотистая корочка и прекрасный аромат.")
+        else:
+            dish_quality = 0.35
+            _say("Блюдо передержано.")
+        is_cooking = false
+        dish_ready = true
+        return
+    if action == "serve":
+        _serve_dish()
+        return
+
+
