@@ -6,7 +6,7 @@ const NPC_ATLAS = preload("res://assets/tavern_characters.png")
 
 # Visual seating anchors sit behind each table. Their navigation cells are
 # explicit exceptions so guests can reach the seat without crossing furniture.
-const TABLE_SEATS = [Vector2(250, 390), Vector2(500, 410), Vector2(760, 400)]
+const TABLE_SEATS = [Vector2(250, 380), Vector2(500, 400), Vector2(760, 390)]
 const GUEST_APPROACH = [Vector2(250, 420), Vector2(500, 440), Vector2(760, 420)]
 const WAITER_SERVICE_POINTS = [Vector2(280, 435), Vector2(530, 455), Vector2(790, 440)]
 const GUEST_ENTRY = Vector2(870, 450)
@@ -680,9 +680,13 @@ func _draw_world_actor(actor):
         frame = int(floor(world_time * 1.1 + phase)) % 2
         source_rect = Rect2(float(frame * 96), float(sprite_row * 112), 96, 112)
         destination = Rect2(position.x - 38, position.y - 92, 76, 92)
+    elif role == "guest" and state in ["waiting", "waiting_food", "waiting_delivery", "eating"]:
+        # Seated guests use an upper-body crop. The front bench layer hides
+        # the waist so the character reads as sitting at the table.
+        frame = int(floor(world_time * 1.4 + phase)) % 2
+        source_rect = Rect2(float(frame * 96), 0.0, 96, 82)
+        destination = Rect2(position.x - 38, position.y - 72, 76, 72)
     else:
-        # Keep the entire character sprite. The separate table foreground layer
-        # hides its lower half when seated, instead of cropping the sprite itself.
         if walking:
             frame = int(floor(world_time * 9.0 + phase)) % 4
         else:
