@@ -77,3 +77,34 @@ func _draw_stats_panel():
         _stat_line(204, 290, "Гостей обслужено", str(guests_served))
         _stat_line(204, 320, "Гостей потеряно", str(guests_lost_today))
         return
+    var report = last_day_report
+    if report.is_empty():
+        _text_center("Итоговый отчёт появится после закрытия первой смены.", Rect2(195, 220, 535, 36), 13, INK)
+        return
+    _text("ДЕНЬ " + str(report.get("day", day - 1)), 204, 190, 11, Color("#855536"))
+    _stat_line(204, 220, "Выручка", str(report.get("revenue", 0)) + " мон.")
+    _stat_line(204, 247, "Закупки и улучшения", str(report.get("expenses", 0)) + " мон.")
+    _stat_line(204, 274, "Зарплаты", str(report.get("wages", 0)) + " мон.")
+    _stat_line(204, 301, "Чистый результат", str(report.get("profit", 0)) + " мон.")
+    _stat_line(204, 328, "Гости: обслужено / потеряно", str(report.get("served", 0)) + " / " + str(report.get("lost", 0)))
+    _button(Rect2(310, 365, 300, 42), "ОТКРЫТЬ СЛЕДУЮЩИЙ ДЕНЬ", "new_day", GREEN, INK)
+
+func _stat_line(x, y, label, value):
+    _text(label, x, y, 12, INK)
+    _text(value, 710, y, 12, Color("#855536"), true)
+
+
+func _draw_settings_panel():
+    _panel_heading("Прогресс сохраняется автоматически на этом устройстве.")
+    _card(Rect2(180, 166, 565, 160), "СОХРАНЕНИЕ")
+    _text_center("Текущий день: " + str(day), Rect2(205, 215, 510, 25), 14, INK)
+    _button(Rect2(310, 270, 300, 42), "СОХРАНИТЬ СЕЙЧАС", "save", Color("#bd8147"), PAPER)
+
+
+func _panel_heading(text):
+    _text(text, 169, 125, 10, Color("#70462e"))
+
+
+# ------------------------------------------------------------
+# PIXEL-INSPIRED UI DRAWING HELPERS.
+# ------------------------------------------------------------
