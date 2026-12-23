@@ -1287,8 +1287,8 @@ func craft_item(plan_id: String) -> bool:
     var plans = {
         "bait_bundle":{"cost":{"wood":1,"herb":1},"result":"bait","amount":3},
         "herb_bundle":{"cost":{"herb":2,"berries":1},"result":"herb","amount":4},
-        "sturdy_table":{"cost":{"wood":6,"stone":2},"result":"wood","amount":2},
-        "lantern":{"cost":{"wood":3,"iron_ore":1},"result":"crystal","amount":1}
+        "sturdy_table":{"cost":{"wood":6,"stone":2},"result":"sturdy_table","amount":1},
+        "lantern":{"cost":{"wood":3,"iron_ore":1},"result":"lantern","amount":1}
     }
     if not plans.has(plan_id):
         return false
