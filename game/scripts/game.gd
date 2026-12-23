@@ -716,10 +716,23 @@ func _draw_world_actor(actor):
 
     if role == "guest":
         _draw_guest_bubble(actor)
+    elif role == "server":
+        if str(actor.get("mode", "standby")) in ["deliver", "serving"]:
+            _draw_serving_tray(position)
     elif role == "cook":
         _draw_staff_status(position + Vector2(0, -103), "ГОТОВИТ", GREEN)
     elif role == "host":
         _draw_staff_status(position + Vector2(0, -103), "ЗАЛ", GOLD)
+
+
+func _draw_serving_tray(position: Vector2):
+    # Small readable plate/tray carried beside the waitress while delivering.
+    var tray = position + Vector2(25, -43)
+    draw_circle(tray + Vector2(2, 2), 10, Color(0, 0, 0, 0.30))
+    draw_circle(tray, 11, Color("#70462f"))
+    draw_circle(tray, 8, Color("#eee4ca"))
+    draw_circle(tray, 4, Color("#b85d36"))
+    draw_circle(tray + Vector2(-1, -2), 1.5, Color("#f4d36d"))
 
 
 func _draw_staff_status(position: Vector2, label: String, tint: Color):
