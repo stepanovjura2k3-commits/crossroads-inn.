@@ -1508,7 +1508,8 @@ func _dish_icon(pos: Vector2, index: int) -> void:
 func _person_icon(pos: Vector2, index: int) -> void:
     draw_circle(pos,15,Color("#986541"))
     draw_circle(pos+Vector2(0,-6),6,Color("#e2b58b"))
-    draw_rect(Rect2(pos.x-8,pos.y,16,10,[Color("#6f6471"),Color("#7d5651"),Color("#526f72")][index%3]))
+    var coat = [Color("#6f6471"),Color("#7d5651"),Color("#526f72")][index%3]
+    draw_rect(Rect2(pos.x-8,pos.y,16,10),coat)
 
 func _stat(x: float, y: float, label: String, value: String) -> void:
     _text(label,x,y,10,Color("#493129"))
