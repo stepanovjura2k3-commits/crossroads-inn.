@@ -23,6 +23,11 @@ func _run():
     state.season_index = 0
     state.time_minutes = 8 * 60
     state.day_closed = false
+    state.current_location = "tavern"
+    state.tavern_level = 1
+    state.tavern_xp = 0
+    state.reputation = 0
+    state.staff = {"cook":1,"server":1,"host":1}
     state.coins = 1200
     state.gems = 12
     state.stamina = 100
@@ -84,6 +89,10 @@ func _run():
     _check(int(state.progress.get("fish_caught",0)) == 1, "catch advances the fishing quest")
 
     print("TEST_STAGE: fishing-passed")
+    state.inventory["fish"] = 2
+    var sale_coins_before = state.coins
+    _check(game.sell_item("fish",1), "market accepts a fish for sale")
+    _check(state.coins == sale_coins_before+6, "selling credits the shared wallet")
     # Mine nodes and tools consume stamina.
     game._reset_mine_nodes()
     var stamina_before = state.stamina
@@ -92,6 +101,9 @@ func _run():
     _check(int(state.progress.get("ore_mined",0)) > 0, "mining advances the cave quest")
 
     print("TEST_STAGE: mine-passed")
+    state.tavern_level = 2
+    game.unlock_recipe("roast")
+    _check(state.unlocked_recipes.has("roast"), "new recipe unlocks at tavern level two")
     # Villager relationship / dialogue.
     var relation_before = int(state.town_relationships["mara"])
     game.talk_to_npc("mara")
