@@ -1,8 +1,11 @@
 config_version=5
 
 [application]
-config/name="Трактир на перекрёстке — Живая таверна 0.2"
+config/name="Crossroads Inn — Complete World Demo 0.3"
 run/main_scene="res://scenes/main.tscn"
+
+[autoload]
+GameState="*res://scripts/game_state.gd"
 
 [display]
 window/size/viewport_width=960
