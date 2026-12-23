@@ -1,0 +1,120 @@
+func _hotspot(rect, action):
+    hitboxes.append({"rect": rect, "action": action})
+
+
+# ------------------------------------------------------------
+# INPUT AND GAMEPLAY.
+# ------------------------------------------------------------
+
+func _input(event):
+    if event is InputEventScreenTouch and event.pressed:
+        _handle_tap(event.position)
+    elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        _handle_tap(event.position)
+
+
+func _handle_tap(pos):
+    for i in range(hitboxes.size() - 1, -1, -1):
+        var item = hitboxes[i]
+        if item["rect"].has_point(pos):
+            _do_action(str(item["action"]))
+            get_viewport().set_input_as_handled()
+            queue_redraw()
+            return
+
+
+func _do_action(action):
+    if action.begins_with("page:"):
+        current_page = action.trim_prefix("page:")
+        active_panel = "" if current_page == "tavern" else current_page
+        return
+    if action.begins_with("panel:"):
+        active_panel = action.trim_prefix("panel:")
+        return
+    if action == "close":
+        active_panel = ""
+        current_page = "tavern"
+        return
+    if action == "pause":
+        paused = not paused
+        _say("Время остановлено." if paused else "Трактир снова работает.")
+        return
+    if action == "save":
+        _save_game()
+        _say("Прогресс сохранён.")
+        return
+    if action == "new_day":
+        _start_new_day()
+        return
+    if action.begins_with("recipe:") or action.begins_with("choose:"):
+        var recipe_key = action.get_slice(":", 1)
+        if not RECIPES.has(recipe_key):
+            return
+        if active_order_id >= 0 or is_cooking or dish_ready:
+            _say("Сначала заверши текущий заказ.")
+            return
+        selected_recipe = recipe_key
+        ingredients_prepared = false
+        is_cooking = false
+        dish_ready = false
+        cook_progress = 0.0
+        current_page = "kitchen"
+        active_panel = "kitchen"
+        _say("Выбран рецепт: " + str(RECIPES[selected_recipe]["name"]))
+        return
+    if action.begins_with("order:"):
+        var requested_order_id = int(action.trim_prefix("order:"))
+        var order_index = _find_order(requested_order_id)
+        if order_index < 0:
+            return
+        if not is_tavern_open or str(orders[order_index].get("status", "waiting")) != "waiting":
+            return
+        if active_order_id >= 0 or is_cooking or dish_ready:
+            _say("Сначала закончи уже принятый заказ.")
+            return
+        active_order_id = requested_order_id
+        selected_recipe = str(orders[order_index]["recipe"])
+        orders[order_index]["status"] = "waiting_food"
+        _set_guest_actor_state(active_order_id, "waiting_food")
+        ingredients_prepared = false
+        is_cooking = false
+        dish_ready = false
+        cook_progress = 0.0
+        current_page = "kitchen"
+        active_panel = "kitchen"
+        _say("Заказ принят. Приготовь: " + str(RECIPES[selected_recipe]["name"]))
+        return
+    if action == "prepare":
+        if _has_ingredients(selected_recipe):
+            ingredients_prepared = true
+            _say("Продукты подготовлены. Можно ставить блюдо на огонь.")
+        else:
+            _say("Не хватает продуктов. Загляни в запасы.")
+        return
+    if action == "start":
+        if ingredients_prepared and _has_ingredients(selected_recipe) and active_order_id >= 0:
+            _consume_ingredients(selected_recipe)
+            is_cooking = true
+            dish_ready = false
+            cook_progress = 0.0
+            _say("Готовка началась! Следи за огнём.")
+        else:
+            _say("Прими заказ и подготовь продукты перед готовкой.")
+        return
+    if action == "finish":
+        var duration = float(RECIPES[selected_recipe]["time"])
+        if cook_progress < duration * 0.70:
+            dish_quality = 0.55
+            _say("Блюдо немного недоготовлено.")
+        elif cook_progress <= duration * 1.15:
+            dish_quality = 1.0
+            _say("Идеально! Золотистая корочка и прекрасный аромат.")
+        else:
+            dish_quality = 0.35
+            _say("Блюдо передержано.")
+        is_cooking = false
+        dish_ready = true
+        return
+    if action == "serve":
+        _serve_dish()
+        return
