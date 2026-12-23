@@ -15,8 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
+      - name: Checkout repository history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install Godot 4.4.1
         shell: bash
@@ -32,12 +34,13 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Unpack project and prepare smoke test
+      - name: Restore original Stage 2 archive from its upload commit
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p .ci/project
-          unzip -q CrossroadsInn_OpeningEdition_Animated_Stage2_iPhone.zip -d .ci/project
+          git show 4e4aae0f1cfa58749141446584f2755697f7a282:CrossroadsInn_OpeningEdition_Animated_Stage2_iPhone.zip > .ci/Stage2.zip
+          unzip -q .ci/Stage2.zip -d .ci/project
           PROJECT_DIR="$(dirname "$(find .ci/project -name project.godot -print -quit)")"
           test -f "$PROJECT_DIR/project.godot"
           mkdir -p "$PROJECT_DIR/tests"
