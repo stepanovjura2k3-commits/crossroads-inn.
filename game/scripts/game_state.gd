@@ -3,6 +3,7 @@ extends Node
 signal state_changed
 signal notification(message: String)
 
+const Content = preload("res://scripts/content_db.gd")
 const SAVE_PATH = "user://crossroads_inn_world_v03.json"
 const SEASONS = ["Весна", "Лето", "Осень", "Зима"]
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
@@ -48,7 +49,7 @@ var active_order_id: int = -1
 var orders: Array = []
 var cooking: Dictionary = {"active": false, "recipe": "", "progress": 0.0, "quality": 1.0, "ready": false}
 var last_report: Dictionary = {}
-var current_event: Dictionary = {"active": false, "name": "", "remaining": 0.0, "score": 0}
+var current_event: Dictionary = {"active": false, "name": "", "remaining": 0.0, "score": 0, "completed_today": false}
 var message_log: Array[String] = []
 var tutorial_flags: Dictionary = {"first_open": false, "first_recipe": false, "first_harvest": false}
 
@@ -67,7 +68,7 @@ func _initialise_farm() -> void:
 func _initialise_quests() -> void:
     if not quests.is_empty():
         return
-    for quest_id in GameContent.QUESTS.keys():
+    for quest_id in Content.QUESTS.keys():
         quests[quest_id] = {"progress": 0, "claimed": false}
 
 func tick(delta: float) -> void:
@@ -142,21 +143,21 @@ func add_xp(amount: int) -> void:
 
 func update_progress(key: String, amount: int = 1) -> void:
     progress[key] = int(progress.get(key, 0)) + amount
-    for quest_id in GameContent.QUESTS:
-        var spec: Dictionary = GameContent.QUESTS[quest_id]
+    for quest_id in Content.QUESTS:
+        var spec: Dictionary = Content.QUESTS[quest_id]
         if str(spec.get("key", "")) == key:
             quests[quest_id]["progress"] = mini(int(spec["target"]), int(progress[key]))
     state_changed.emit()
 
 func quest_complete(quest_id: String) -> bool:
-    if not GameContent.QUESTS.has(quest_id) or not quests.has(quest_id):
+    if not Content.QUESTS.has(quest_id) or not quests.has(quest_id):
         return false
-    return int(quests[quest_id]["progress"]) >= int(GameContent.QUESTS[quest_id]["target"])
+    return int(quests[quest_id]["progress"]) >= int(Content.QUESTS[quest_id]["target"])
 
 func claim_quest(quest_id: String) -> bool:
     if not quest_complete(quest_id) or bool(quests[quest_id].get("claimed", false)):
         return false
-    var spec: Dictionary = GameContent.QUESTS[quest_id]
+    var spec: Dictionary = Content.QUESTS[quest_id]
     quests[quest_id]["claimed"] = true
     add_coins(int(spec.get("reward_coins", 0)))
     add_xp(int(spec.get("reward_xp", 0)))
