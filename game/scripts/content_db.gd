@@ -26,6 +26,8 @@ const ITEMS = {
     "crystal": {"name":"Синий кристалл","price":28,"kind":"rare","icon":"*"},
     "clay": {"name":"Глина","price":5,"kind":"material","icon":"c"},
     "linen": {"name":"Лён","price":7,"kind":"material","icon":"L"},
+    "sturdy_table": {"name":"Крепкий стол","price":45,"kind":"furniture","icon":"T"},
+    "lantern": {"name":"Кованый фонарь","price":35,"kind":"furniture","icon":"+"},
     "bait": {"name":"Наживка","price":3,"kind":"tool","icon":"."},
     "carrot_seed": {"name":"Семена моркови","price":5,"kind":"seed","icon":"s"},
     "potato_seed": {"name":"Семенной картофель","price":6,"kind":"seed","icon":"s"},
