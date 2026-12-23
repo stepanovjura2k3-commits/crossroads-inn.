@@ -95,8 +95,9 @@ func _tick_farm() -> void:
         if str(plot.get("crop", "")) == "":
             continue
         if bool(plot.get("watered", false)):
-            plot["growth"] = minf(100.0, float(plot.get("growth", 0.0)) + 0.035)
-        plot["watered"] = weather == "Дождь"
+            plot["growth"] = minf(100.0, float(plot.get("growth", 0.0)) + 0.10)
+        if weather == "Дождь":
+            plot["watered"] = true
 
 func add_item(item_id: String, amount: int = 1) -> void:
     if amount <= 0:
@@ -252,7 +253,8 @@ func save_game() -> void:
         "unlocked_recipes": unlocked_recipes, "quests": quests, "progress": progress,
         "town_relationships": town_relationships, "current_location": current_location,
         "orders": orders, "order_serial": order_serial, "last_report": last_report,
-        "cooking": cooking, "tutorial_flags": tutorial_flags
+        "cooking": cooking, "tutorial_flags": tutorial_flags,
+        "day_closed": day_closed, "current_event": current_event
     }
     file.store_string(JSON.stringify(data))
 
@@ -292,7 +294,8 @@ func load_game() -> bool:
     last_report = data.get("last_report", last_report)
     cooking = data.get("cooking", cooking)
     tutorial_flags = data.get("tutorial_flags", tutorial_flags)
-    day_closed = false
+    day_closed = bool(data.get("day_closed",false))
+    current_event = data.get("current_event",current_event)
     _initialise_farm()
     _initialise_quests()
     state_changed.emit()
