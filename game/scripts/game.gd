@@ -6,22 +6,22 @@ const NPC_ATLAS = preload("res://assets/tavern_characters.png")
 
 # Visual seating anchors sit behind each table. Their navigation cells are
 # explicit exceptions so guests can reach the seat without crossing furniture.
-const TABLE_SEATS = [Vector2(250, 360), Vector2(500, 380), Vector2(760, 370)]
+const TABLE_SEATS = [Vector2(250, 390), Vector2(500, 410), Vector2(760, 400)]
 const GUEST_APPROACH = [Vector2(250, 420), Vector2(500, 440), Vector2(760, 420)]
 const WAITER_SERVICE_POINTS = [Vector2(280, 435), Vector2(530, 455), Vector2(790, 440)]
 const GUEST_ENTRY = Vector2(870, 450)
 const WAITER_STATION = Vector2(585, 440)
 const COOK_STATION = Vector2(770, 262)
-const MANAGER_STATION = Vector2(380, 425)
+const MANAGER_STATION = Vector2(365, 315)
 const NAV_CELL_SIZE = 24
 const NAV_BOUNDS = Rect2(108, 264, 792, 210)
 const NAV_BLOCKERS = [
     Rect2(250, 145, 335, 160), # bar counter and back bar access
     Rect2(350, 265, 215, 55),  # bar stools
     Rect2(650, 175, 240, 130), # kitchen work island
-    Rect2(110, 300, 245, 105), # left dining table
-    Rect2(400, 315, 225, 110), # middle dining table
-    Rect2(645, 305, 250, 105)  # right dining table
+    Rect2(110, 300, 245, 85),  # left dining table
+    Rect2(400, 315, 225, 95),  # middle dining table
+    Rect2(645, 305, 250, 90)   # right dining table
 ]
 const SAVE_PATH = "user://crossroads_inn_demo_v02.json"
 
