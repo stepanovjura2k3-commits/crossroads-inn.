@@ -45,7 +45,9 @@ jobs:
           test -f "$PROJECT_DIR/project.godot"
           cp game/project.godot "$PROJECT_DIR/project.godot"
           cp game/scenes/main.tscn "$PROJECT_DIR/scenes/main.tscn"
-          cat game/scripts/game.gd.part01 game/scripts/game.gd.part02 game/scripts/game.gd.part03 game/scripts/game.gd.part04 game/scripts/game.gd.part05 > "$PROJECT_DIR/scripts/game.gd"
+          base64 -d game/scripts/game.gd.part04.gz.b64 | gzip -dc > .ci/game.gd.part04
+          cat game/scripts/game.gd.part01 game/scripts/game.gd.part02 game/scripts/game.gd.part03 .ci/game.gd.part04 game/scripts/game.gd.part05 > "$PROJECT_DIR/scripts/game.gd"
+          test "$(sha256sum "$PROJECT_DIR/scripts/game.gd" | cut -d' ' -f1)" = "3822bd164509e20517403c65fa238c068438244d5723b344b3bd466d74bbf8b1"
           test -s "$PROJECT_DIR/scripts/game.gd"
           mkdir -p "$PROJECT_DIR/tests"
           cp tests/headless_smoke.gd "$PROJECT_DIR/tests/headless_smoke.gd"
