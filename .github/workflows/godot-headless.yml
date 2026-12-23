@@ -1,4 +1,4 @@
-name: Crossroads Inn demo checks
+name: Crossroads Inn — Complete World Demo 0.3
 
 on:
   push:
@@ -11,11 +11,11 @@ permissions:
   contents: read
 
 jobs:
-  godot-demo:
+  godot-world:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository history
+      - name: Checkout full project history
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -34,10 +34,10 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Install asset-layer generator
+      - name: Install pixel-art asset generator dependency
         run: python -m pip install --disable-pip-version-check pillow
 
-      - name: Restore original visual assets and assemble tracked source
+      - name: Restore base art and assemble complete world project
         shell: bash
         run: |
           set -euo pipefail
@@ -48,26 +48,36 @@ jobs:
           test -f "$PROJECT_DIR/project.godot"
           cp game/project.godot "$PROJECT_DIR/project.godot"
           cp game/scenes/main.tscn "$PROJECT_DIR/scenes/main.tscn"
-          cp game/scripts/game.gd "$PROJECT_DIR/scripts/game.gd"
-          cp game/README_RU.txt "$PROJECT_DIR/README_RU.txt"
-          test -s "$PROJECT_DIR/scripts/game.gd"
+          cp game/scripts/game_root.gd "$PROJECT_DIR/scripts/game_root.gd"
+          cp game/scripts/game_state.gd "$PROJECT_DIR/scripts/game_state.gd"
+          cp game/scripts/content_db.gd "$PROJECT_DIR/scripts/content_db.gd"
+          mkdir -p "$PROJECT_DIR/assets/world" "$PROJECT_DIR/tests"
+          python tools/build_world_art.py
+          cp build/world_art/*.png "$PROJECT_DIR/assets/world/"
           python tools/build_room_layers.py --input "$PROJECT_DIR/assets/tavern_empty.png" --output "$PROJECT_DIR/assets/tavern_foreground.png"
-          test -s "$PROJECT_DIR/assets/tavern_foreground.png"
-          mkdir -p "$PROJECT_DIR/tests"
-          cp tests/headless_smoke.gd "$PROJECT_DIR/tests/headless_smoke.gd"
+          cp tests/full_world_smoke.gd "$PROJECT_DIR/tests/full_world_smoke.gd"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Import resources and validate project
+      - name: Validate generated art inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          for image in town farm coast cave festival cellar rooms; do
+            test -s "$PROJECT_DIR/assets/world/$image.png"
+          done
+          test -s "$PROJECT_DIR/assets/tavern_foreground.png"
+
+      - name: Import resources and validate GDScript
         shell: bash
         run: |
           set -euo pipefail
           "$GODOT_BIN" --headless --editor --path "$PROJECT_DIR" --quit 2>&1 | tee godot-import.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed|Failed loading" godot-import.log; then
-            echo "Godot reported project import or script errors."
+            echo "Godot reported import or script errors."
             exit 1
           fi
 
-      - name: Launch main scene headlessly
+      - name: Launch complete world main scene
         shell: bash
         run: |
           set -euo pipefail
@@ -77,32 +87,33 @@ jobs:
             exit 1
           fi
 
-      - name: Run gameplay and NPC smoke tests
+      - name: Run cross-location gameplay tests
         shell: bash
         run: |
           set -euo pipefail
-          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/headless_smoke.gd 2>&1 | tee godot-tests.log
-          grep -q "HEADLESS_SMOKE: PASS" godot-tests.log
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/full_world_smoke.gd 2>&1 | tee godot-tests.log
+          grep -q "FULL_WORLD_SMOKE: PASS" godot-tests.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed|Failed loading" godot-tests.log; then
-            echo "Godot reported errors during NPC smoke tests."
+            echo "Godot reported errors during world integration tests."
             exit 1
           fi
 
-      - name: Package demo project with a clean folder name
+      - name: Package complete world demo for Xogot
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p .ci/output/CrossroadsInn_Demo_v0.2
-          cp -a "$PROJECT_DIR"/. .ci/output/CrossroadsInn_Demo_v0.2/
-          rm -rf .ci/output/CrossroadsInn_Demo_v0.2/.godot .ci/output/CrossroadsInn_Demo_v0.2/tests
+          mkdir -p .ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3
+          cp -a "$PROJECT_DIR"/. .ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3/
+          rm -rf .ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3/.godot
+          rm -rf .ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3/tests
           cd .ci/output
-          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip" CrossroadsInn_Demo_v0.2
-          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip"
+          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3_iPhone.zip" CrossroadsInn_CompleteWorld_Demo_v0.3
+          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3_iPhone.zip"
 
-      - name: Upload iPhone demo build
+      - name: Upload Xogot project archive
         uses: actions/upload-artifact@v4
         with:
-          name: CrossroadsInn-Demo-v0.2-iPhone
-          path: .ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip
+          name: CrossroadsInn-CompleteWorld-Demo-v0.3-iPhone
+          path: .ci/output/CrossroadsInn_CompleteWorld_Demo_v0.3_iPhone.zip
           if-no-files-found: error
           retention-days: 30
