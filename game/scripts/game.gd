@@ -6,9 +6,9 @@ const NPC_ATLAS = preload("res://assets/tavern_characters.png")
 
 # Visual seating anchors sit behind each table. Their navigation cells are
 # explicit exceptions so guests can reach the seat without crossing furniture.
-const TABLE_SEATS = [Vector2(250, 345), Vector2(500, 360), Vector2(760, 350)]
-const GUEST_APPROACH = [Vector2(250, 288), Vector2(500, 300), Vector2(760, 290)]
-const WAITER_SERVICE_POINTS = [Vector2(280, 420), Vector2(530, 445), Vector2(790, 430)]
+const TABLE_SEATS = [Vector2(250, 360), Vector2(500, 380), Vector2(760, 370)]
+const GUEST_APPROACH = [Vector2(250, 420), Vector2(500, 440), Vector2(760, 420)]
+const WAITER_SERVICE_POINTS = [Vector2(280, 435), Vector2(530, 455), Vector2(790, 440)]
 const GUEST_ENTRY = Vector2(870, 450)
 const WAITER_STATION = Vector2(585, 440)
 const COOK_STATION = Vector2(770, 262)
@@ -356,13 +356,6 @@ func _is_nav_cell_walkable(cell: Vector2i) -> bool:
     var center = _nav_cell_to_world(cell)
     if not NAV_BOUNDS.has_point(center):
         return false
-
-    # Seat cells are allowed endpoints inside the table footprint. They are
-    # not used as transit corridors because only the seat cell is exempted.
-    for seat in TABLE_SEATS:
-        if center.distance_to(seat) <= 17.0:
-            return true
-
     for blocker in NAV_BLOCKERS:
         if blocker.has_point(center):
             return false
