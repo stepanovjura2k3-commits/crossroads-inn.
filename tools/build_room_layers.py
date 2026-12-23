@@ -13,17 +13,13 @@ from PIL import Image, ImageDraw, ImageFilter
 
 # Coordinates are authored against the original 1672x941 Stage 2 art.
 FOREGROUND_POLYGONS = [
-    # Lower-left dining table: top, apron, and near benches.
-    [(345, 600), (520, 535), (535, 575), (360, 650)],
-    [(385, 650), (540, 585), (560, 625), (410, 700)],
-    [(235, 595), (295, 605), (300, 635), (250, 625)],
-    # Middle dining table: front apron and front bench.
-    [(845, 660), (1025, 590), (1040, 630), (860, 710)],
+    # Only near benches/table aprons are foreground; tabletops stay behind NPCs.
+    [(400, 675), (540, 610), (560, 650), (415, 725)],
+    # Middle dining table's near bench.
     [(870, 700), (1025, 640), (1050, 680), (895, 750)],
-    # Right dining table: front apron and front bench.
-    [(1290, 640), (1485, 560), (1505, 600), (1310, 680)],
+    # Right dining table's near bench.
     [(1340, 690), (1500, 625), (1550, 670), (1385, 735)],
-    # Kitchen island front fascia only.
+    # Kitchen island's front fascia, so the cook reads as standing behind it.
     [(1265, 510), (1435, 445), (1450, 485), (1280, 550)],
 ]
 
