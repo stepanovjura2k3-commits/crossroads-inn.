@@ -1,0 +1,308 @@
+    if action.begins_with("buy:"):
+        _buy_item(action.trim_prefix("buy:"))
+        return
+    if action.begins_with("hire:"):
+        _hire_staff(action.trim_prefix("hire:"))
+        return
+    if action.begins_with("upgrade:"):
+        _buy_upgrade(action.trim_prefix("upgrade:"))
+        return
+    if action == "end_day":
+        _end_day()
+
+func _create_order():
+    var seat_index = _choose_free_seat()
+    if seat_index < 0:
+        return
+    var keys = RECIPES.keys()
+    var recipe_key = str(keys[randi() % keys.size()])
+    var guest_name = str(GUESTS[randi() % GUESTS.size()])
+    var new_id = order_id_next
+    orders.append({
+        "id": new_id,
+        "guest": guest_name,
+        "recipe": recipe_key,
+        "seat_index": seat_index,
+        "patience": 100.0,
+        "status": "waiting",
+        "delivery_reward": 0
+    })
+    order_id_next += 1
+    _spawn_guest_actor(new_id, guest_name, seat_index, false)
+    _say(guest_name + " вошёл, направляется к столику и скоро сделает заказ.")
+
+func _find_order(order_id):
+    for i in range(orders.size()):
+        if int(orders[i]["id"]) == order_id:
+            return i
+    return -1
+
+
+func _remove_order(order_id):
+    _set_guest_actor_state(order_id, "leaving")
+    var index = _find_order(order_id)
+    if index >= 0:
+        orders.remove_at(index)
+    if active_order_id == order_id:
+        active_order_id = -1
+        ingredients_prepared = false
+        is_cooking = false
+        dish_ready = false
+        cook_progress = 0.0
+
+func _has_ingredients(recipe_key):
+    var requirements = RECIPES[recipe_key]["items"]
+    for item in requirements.keys():
+        if int(inventory.get(item, 0)) < int(requirements[item]):
+            return false
+    return true
+
+
+func _consume_ingredients(recipe_key):
+    var requirements = RECIPES[recipe_key]["items"]
+    for item in requirements.keys():
+        inventory[item] = int(inventory.get(item, 0)) - int(requirements[item])
+
+
+func _serve_dish():
+    if not dish_ready or active_order_id < 0:
+        _say("Сначала приготовь блюдо для принятого заказа.")
+        return
+    var index = _find_order(active_order_id)
+    if index < 0:
+        _say("Заказ уже недоступен.")
+        return
+    if str(orders[index].get("status", "waiting_food")) != "waiting_food":
+        _say("Этот заказ уже передан на обслуживание.")
+        return
+    if not _dispatch_waiter(active_order_id):
+        return
+
+    var order_recipe = str(orders[index]["recipe"])
+    var reward = int(float(RECIPES[selected_recipe]["price"]) * dish_quality)
+    if order_recipe == selected_recipe:
+        reward += 5
+        orders[index]["reputation_reward"] = 1
+        _say("Блюдо отправлено гостю. Официантка уже в пути.")
+    else:
+        reward = int(float(reward) * 0.5)
+        orders[index]["reputation_reward"] = -1
+        _say("Блюдо не совпадает с заказом. Гость будет недоволен.")
+    orders[index]["status"] = "in_delivery"
+    orders[index]["delivery_reward"] = reward
+    orders[index]["delivery_quality"] = dish_quality
+    _set_guest_actor_state(active_order_id, "waiting_delivery")
+
+    active_order_id = -1
+    ingredients_prepared = false
+    is_cooking = false
+    dish_ready = false
+    cook_progress = 0.0
+    _save_game()
+
+
+func _complete_guest_order(order_id):
+    var index = _find_order(order_id)
+    if index < 0:
+        return
+    if str(orders[index].get("status", "")) != "eating":
+        return
+    var reward = int(orders[index].get("delivery_reward", 0))
+    money += reward
+    coins_earned += reward
+    guests_served += 1
+    tavern_xp += 20
+    reputation = clampi(reputation + int(orders[index].get("reputation_reward", 0)), 0, 10)
+    if str(orders[index]["recipe"]) == "stew":
+        stew_cooked += 1
+    if tavern_xp >= 100:
+        tavern_xp -= 100
+        tavern_level += 1
+        _say("Новый уровень трактира!")
+    orders.remove_at(index)
+    _save_game()
+
+func _buy_item(item):
+    var price = int(SHOP[item])
+    var cap = 12 + int(upgrades["pantry"]) * 5
+    if int(inventory.get(item, 0)) >= cap:
+        _say("Полка заполнена. Улучши кладовую.")
+    elif money < price:
+        _say("Не хватает монет.")
+    else:
+        money -= price
+        expenses_today += price
+        inventory[item] = int(inventory.get(item, 0)) + 1
+        _say("Куплено: " + item + ".")
+
+
+func _hire_staff(role):
+    var prices = {"cook": 85, "server": 70, "host": 95}
+    var price = int(prices[role])
+    if int(staff[role]) >= 2:
+        _say("Для этой должности достаточно помощников.")
+    elif money < price:
+        _say("Не хватает монет для найма.")
+    else:
+        money -= price
+        expenses_today += price
+        staff[role] = int(staff[role]) + 1
+        _rebuild_staff_actors()
+        _say("Новый сотрудник приступил к работе!")
+
+
+func _buy_upgrade(key):
+    var prices = {"hearth": 55, "pantry": 45, "tables": 65}
+    var price = int(prices[key])
+    if int(upgrades[key]) >= 3:
+        _say("Это улучшение достигло максимального уровня.")
+    elif money < price:
+        _say("Не хватает монет.")
+    else:
+        money -= price
+        expenses_today += price
+        upgrades[key] = int(upgrades[key]) + 1
+        _say("Трактир стал уютнее и эффективнее.")
+
+
+func _end_day():
+    if not is_tavern_open:
+        return
+    if not orders.is_empty() or not visitor_actors.is_empty():
+        _say("Сначала обслужи гостей и дождись, пока они покинут зал.")
+        return
+
+    var wages = int(staff["cook"]) * 10 + int(staff["server"]) * 10 + int(staff["host"]) * 10
+    money -= wages
+    last_day_report = {
+        "day": day,
+        "revenue": coins_earned,
+        "expenses": expenses_today,
+        "wages": wages,
+        "profit": coins_earned - expenses_today - wages,
+        "served": guests_served,
+        "lost": guests_lost_today,
+        "reputation": reputation
+    }
+    is_tavern_open = false
+    paused = true
+    current_page = "stats"
+    active_panel = "stats"
+    _say("Смена завершена. Итоги сохранены в отчёте.")
+    _save_game()
+
+
+func _start_new_day():
+    if is_tavern_open:
+        return
+    day += 1
+    guests_served = 0
+    guests_lost_today = 0
+    coins_earned = 0
+    expenses_today = 0
+    stew_cooked = 0
+    arrival_time = 5.0
+    is_tavern_open = true
+    paused = false
+    active_panel = ""
+    current_page = "tavern"
+    _say("День " + str(day) + ". Трактир снова открыт!")
+    _save_game()
+
+func _quality_label():
+    if dish_quality >= 0.95:
+        return "КАЧЕСТВО • ИДЕАЛЬНО"
+    if dish_quality >= 0.5:
+        return "КАЧЕСТВО • НЕДОГОТОВЛЕНО"
+    return "КАЧЕСТВО • ПЕРЕДЕРЖАНО"
+
+
+func _say(text):
+    notice = str(text)
+    notice_time = 4.0
+
+
+func _save_game():
+    var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+    if file == null:
+        return
+    var data = {
+        "day": day,
+        "money": money,
+        "crystals": crystals,
+        "tavern_level": tavern_level,
+        "tavern_xp": tavern_xp,
+        "reputation": reputation,
+        "guests_served": guests_served,
+        "guests_lost_today": guests_lost_today,
+        "coins_earned": coins_earned,
+        "expenses_today": expenses_today,
+        "stew_cooked": stew_cooked,
+        "is_tavern_open": is_tavern_open,
+        "last_day_report": last_day_report,
+        "inventory": inventory,
+        "orders": orders,
+        "order_id_next": order_id_next,
+        "active_order_id": active_order_id,
+        "selected_recipe": selected_recipe,
+        "ingredients_prepared": ingredients_prepared,
+        "is_cooking": is_cooking,
+        "dish_ready": dish_ready,
+        "cook_progress": cook_progress,
+        "dish_quality": dish_quality,
+        "staff": staff,
+        "upgrades": upgrades
+    }
+    file.store_string(JSON.stringify(data))
+
+
+func _load_game():
+    if not FileAccess.file_exists(SAVE_PATH):
+        return
+    var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
+    if file == null:
+        return
+    var data = JSON.parse_string(file.get_as_text())
+    if typeof(data) != TYPE_DICTIONARY:
+        return
+    day = int(data.get("day", day))
+    money = int(data.get("money", money))
+    crystals = int(data.get("crystals", crystals))
+    tavern_level = int(data.get("tavern_level", tavern_level))
+    tavern_xp = int(data.get("tavern_xp", tavern_xp))
+    reputation = int(data.get("reputation", reputation))
+    guests_served = int(data.get("guests_served", guests_served))
+    guests_lost_today = int(data.get("guests_lost_today", guests_lost_today))
+    coins_earned = int(data.get("coins_earned", coins_earned))
+    expenses_today = int(data.get("expenses_today", expenses_today))
+    stew_cooked = int(data.get("stew_cooked", stew_cooked))
+    is_tavern_open = bool(data.get("is_tavern_open", is_tavern_open))
+    last_day_report = data.get("last_day_report", last_day_report)
+    if not is_tavern_open:
+        paused = true
+    inventory = data.get("inventory", inventory)
+    orders = data.get("orders", orders)
+    order_id_next = int(data.get("order_id_next", order_id_next))
+    active_order_id = int(data.get("active_order_id", active_order_id))
+    selected_recipe = str(data.get("selected_recipe", selected_recipe))
+    ingredients_prepared = bool(data.get("ingredients_prepared", ingredients_prepared))
+    is_cooking = bool(data.get("is_cooking", is_cooking))
+    dish_ready = bool(data.get("dish_ready", dish_ready))
+    cook_progress = float(data.get("cook_progress", cook_progress))
+    dish_quality = float(data.get("dish_quality", dish_quality))
+    staff = data.get("staff", staff)
+    upgrades = data.get("upgrades", upgrades)
+
+
+func _draw_notice():
+    if notice_time <= 0.0 or notice.is_empty():
+        return
+    var toast_rect = Rect2(158, 64, 644, 31)
+    var toast_fill = Color("#ead2a1")
+    _frame(toast_rect, toast_fill, Color("#c18a4d"))
+    _text_center(notice, Rect2(168, 66, 624, 27), 10, Color("#40271f"))
+
+
+func _notification(what):
+    if what == NOTIFICATION_APPLICATION_PAUSED:
+        _save_game()
