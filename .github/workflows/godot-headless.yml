@@ -91,7 +91,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/full_world_smoke.gd 2>&1 | tee godot-tests.log
+          "$GODOT_BIN" --headless --path "$PROJECT_DIR" --script res://tests/full_world_smoke.gd --quit-after 600 2>&1 | tee godot-tests.log
           grep -q "FULL_WORLD_SMOKE: PASS" godot-tests.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed|Failed loading" godot-tests.log; then
             echo "Godot reported errors during world integration tests."
