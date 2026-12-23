@@ -557,11 +557,18 @@ func _move_actor(actor, target, delta):
     var target_position: Vector2 = target
     var speed = float(actor["speed"])
     var new_position = position.move_toward(target_position, speed * delta)
-    actor["position"] = new_position
     if absf(target_position.x - position.x) > 0.5:
         actor["facing"] = signf(target_position.x - position.x)
-    actor["walking"] = new_position.distance_to(target_position) > 1.5
-    return not actor["walking"]
+
+    if new_position.distance_to(target_position) <= 1.5:
+        # Snap to the exact seat or station anchor instead of stopping nearby.
+        actor["position"] = target_position
+        actor["walking"] = false
+        return true
+
+    actor["position"] = new_position
+    actor["walking"] = true
+    return false
 
 
 func _advance_guest_actors(delta):
