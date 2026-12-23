@@ -50,6 +50,7 @@ var orders: Array = []
 var cooking: Dictionary = {"active": false, "recipe": "", "progress": 0.0, "quality": 1.0, "ready": false}
 var last_report: Dictionary = {}
 var current_event: Dictionary = {"active": false, "name": "", "remaining": 0.0, "score": 0, "completed_today": false}
+var cellar_batches: Array = []
 var message_log: Array = []
 var tutorial_flags: Dictionary = {"first_open": false, "first_recipe": false, "first_harvest": false}
 
@@ -254,7 +255,7 @@ func save_game() -> void:
         "town_relationships": town_relationships, "current_location": current_location,
         "orders": orders, "order_serial": order_serial, "last_report": last_report,
         "cooking": cooking, "tutorial_flags": tutorial_flags,
-        "day_closed": day_closed, "current_event": current_event
+        "day_closed": day_closed, "current_event": current_event, "cellar_batches": cellar_batches
     }
     file.store_string(JSON.stringify(data))
 
@@ -296,6 +297,7 @@ func load_game() -> bool:
     tutorial_flags = data.get("tutorial_flags", tutorial_flags)
     day_closed = bool(data.get("day_closed",false))
     current_event = data.get("current_event",current_event)
+    cellar_batches = data.get("cellar_batches",cellar_batches)
     _initialise_farm()
     _initialise_quests()
     state_changed.emit()
