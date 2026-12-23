@@ -1,4 +1,4 @@
-name: Godot headless checks
+name: Crossroads Inn demo checks
 
 on:
   push:
@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  headless-check:
+  godot-demo:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository history
         uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
-      - name: Restore original Stage 2 archive from its upload commit
+      - name: Restore original visual assets and assemble tracked source
         shell: bash
         run: |
           set -euo pipefail
@@ -43,6 +43,9 @@ jobs:
           unzip -q .ci/Stage2.zip -d .ci/project
           PROJECT_DIR="$(dirname "$(find .ci/project -name project.godot -print -quit)")"
           test -f "$PROJECT_DIR/project.godot"
+          cp game/project.godot "$PROJECT_DIR/project.godot"
+          cp game/scenes/main.tscn "$PROJECT_DIR/scenes/main.tscn"
+          cp game/scripts/game.gd "$PROJECT_DIR/scripts/game.gd"
           mkdir -p "$PROJECT_DIR/tests"
           cp tests/headless_smoke.gd "$PROJECT_DIR/tests/headless_smoke.gd"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
@@ -67,7 +70,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run NPC logic smoke tests
+      - name: Run gameplay and NPC smoke tests
         shell: bash
         run: |
           set -euo pipefail
@@ -77,3 +80,21 @@ jobs:
             echo "Godot reported errors during NPC smoke tests."
             exit 1
           fi
+
+      - name: Package demo project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .ci/output
+          cd "$(dirname "$PROJECT_DIR")"
+          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.1_iPhone.zip" "$(basename "$PROJECT_DIR")" \
+            -x '*/.godot/*' '*/tests/*'
+          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.1_iPhone.zip"
+
+      - name: Upload iPhone demo build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CrossroadsInn-Demo-v0.1-iPhone
+          path: .ci/output/CrossroadsInn_Demo_v0.1_iPhone.zip
+          if-no-files-found: error
+          retention-days: 30
