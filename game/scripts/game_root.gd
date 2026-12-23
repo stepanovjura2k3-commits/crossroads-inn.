@@ -37,6 +37,7 @@ const SIDE_ITEMS = [
     ["Команда","staff"],["Журнал","journal"]
 ]
 
+var state
 var ui_font: Font
 var world_textures: Dictionary = {}
 var foreground_texture: Texture2D
@@ -62,6 +63,7 @@ var display_scale: float = 1.0
 var world_clock: float = 0.0
 
 func _ready() -> void:
+    state = get_node("/root/GameState")
     ui_font = ThemeDB.fallback_font
     foreground_texture = load(FOREGROUND_PATH) if ResourceLoader.exists(FOREGROUND_PATH) else null
     for location in WORLD_PATHS:
@@ -71,14 +73,14 @@ func _ready() -> void:
     _rebuild_visitors()
     _reset_mine_nodes()
     _sync_world_people()
-    GameState.notification.connect(_on_notification)
-    if GameState.message_log.is_empty():
+    state.notification.connect(_on_notification)
+    if state.message_log.is_empty():
         _say("Добро пожаловать в трактир «Перекрёсток». Здесь начинается твоя история.")
     queue_redraw()
 
 func _process(delta: float) -> void:
     world_clock += delta
-    GameState.tick(delta)
+    state.tick(delta)
     if notice_timer > 0.0:
         notice_timer = maxf(0.0, notice_timer - delta)
     _process_arrivals(delta)
@@ -88,7 +90,7 @@ func _process(delta: float) -> void:
     _process_fishing(delta)
     _process_cellar(delta)
     if Engine.get_process_frames() % 600 == 0:
-        GameState.save_game()
+        state.save_game()
     queue_redraw()
 
 func _draw() -> void:
@@ -106,19 +108,19 @@ func _draw() -> void:
     _draw_notification()
 
 func _draw_location() -> void:
-    var location = GameState.current_location
+    var location = state.current_location
     var texture: Texture2D = TAVERN_BG
     if location != "tavern":
         texture = world_textures.get(location, world_textures.get("town", TAVERN_BG))
     draw_texture_rect(texture, Rect2(0,0,960,540), false)
     # Natural daylight changes with the in-game clock. The interior keeps its warm hearth glow.
-    var hour = int(GameState.time_minutes / 60)
+    var hour = int(state.time_minutes / 60)
     if location != "tavern":
         if hour < 7 or hour >= 20:
             draw_rect(Rect2(0,0,960,540), Color(0.05,0.07,0.16,0.36))
         elif hour >= 17:
             draw_rect(Rect2(0,0,960,540), Color(0.32,0.16,0.05,0.10))
-        if GameState.weather == "Дождь":
+        if state.weather == "Дождь":
             for i in range(34):
                 var x = posmod(i * 83 + int(world_clock * 95), 960)
                 var y = posmod(i * 47 + int(world_clock * 155), 540)
@@ -128,7 +130,7 @@ func _draw_location() -> void:
         pass
 
 func _draw_world_props() -> void:
-    var loc = GameState.current_location
+    var loc = state.current_location
     if loc == "farm":
         _draw_farm_plots()
         _draw_farm_controls()
@@ -161,7 +163,7 @@ func _draw_farm_controls() -> void:
 func _draw_farm_plots() -> void:
     for i in range(FARM_PLOTS.size()):
         var p: Vector2 = FARM_PLOTS[i]
-        var plot: Dictionary = GameState.farm_plots[i]
+        var plot: Dictionary = state.farm_plots[i]
         var rect = Rect2(p.x-21,p.y-12,42,25)
         draw_rect(Rect2(rect.position+Vector2(2,3),rect.size),Color(0,0,0,0.2))
         draw_rect(rect,Color("#80553a"))
@@ -238,7 +240,7 @@ func _draw_guest_actors() -> void:
     combined.sort_custom(func(a,b): return float(a["position"].y) < float(b["position"].y))
     for actor in combined:
         _draw_actor(actor)
-    if GameState.current_location == "tavern" and foreground_texture != null:
+    if state.current_location == "tavern" and foreground_texture != null:
         draw_texture_rect(foreground_texture,Rect2(0,0,960,540),false)
 
 func _draw_actor(actor: Dictionary) -> void:
@@ -280,28 +282,28 @@ func _draw_guest_state(actor: Dictionary) -> void:
 
 func _draw_hud() -> void:
     _frame(Rect2(8,7,230,54),Color("#4a2c28"),Color("#d4a45f"))
-    _text("ДЕНЬ "+str(GameState.day)+" • "+GameState.WEEKDAYS[GameState.weekday],20,27,13,Color("#ffe1a0"))
-    _text(GameState.SEASONS[GameState.season_index]+" • "+GameState.weather,20,46,9,Color("#f0d7b1"))
-    var hour = int(GameState.time_minutes/60)
-    var minute = GameState.time_minutes%60
+    _text("ДЕНЬ "+str(state.day)+" • "+state.WEEKDAYS[state.weekday],20,27,13,Color("#ffe1a0"))
+    _text(state.SEASONS[state.season_index]+" • "+state.weather,20,46,9,Color("#f0d7b1"))
+    var hour = int(state.time_minutes/60)
+    var minute = state.time_minutes%60
     _text("%02d:%02d" % [hour,minute],166,28,16,Color("#fff0c8"))
     _frame(Rect2(660,7,292,54),Color("#4a2c28"),Color("#d4a45f"))
-    _text("◉ "+str(GameState.coins),675,29,15,Color("#ffe1a0"))
-    _text("✦ "+str(GameState.gems),775,29,13,Color("#9fd7ec"))
-    _text("РЕПУТАЦИЯ "+str(GameState.reputation),675,48,9,Color("#e6d3ad"))
-    var xp_width = clampf(float(GameState.tavern_xp)/float(100+GameState.tavern_level*25),0.0,1.0)*110.0
+    _text("◉ "+str(state.coins),675,29,15,Color("#ffe1a0"))
+    _text("✦ "+str(state.gems),775,29,13,Color("#9fd7ec"))
+    _text("РЕПУТАЦИЯ "+str(state.reputation),675,48,9,Color("#e6d3ad"))
+    var xp_width = clampf(float(state.tavern_xp)/float(100+state.tavern_level*25),0.0,1.0)*110.0
     draw_rect(Rect2(830,39,106,7),Color("#352728"))
     draw_rect(Rect2(830,39,xp_width,7),Color("#d6a64f"))
     _frame(Rect2(250,7,395,54),Color("#3d2825"),Color("#9b7049"))
-    _text_center("ТРАКТИР «ПЕРЕКРЁСТОК» • УР. "+str(GameState.tavern_level),Rect2(260,13,375,20),12,Color("#f4d8a0"))
-    _text_center(Content.LOCATION_NAMES.get(GameState.current_location,""),Rect2(260,33,375,20),10,Color("#e1be86"))
+    _text_center("ТРАКТИР «ПЕРЕКРЁСТОК» • УР. "+str(state.tavern_level),Rect2(260,13,375,20),12,Color("#f4d8a0"))
+    _text_center(Content.LOCATION_NAMES.get(state.current_location,""),Rect2(260,33,375,20),10,Color("#e1be86"))
 
 func _draw_location_bar() -> void:
     _frame(Rect2(7,475,640,58),Color("#3b2724"),Color("#d2a35f"))
     var width = 102.0
     for i in range(NAV_ITEMS.size()):
         var rect = Rect2(14+i*104,482,98,44)
-        var selected = GameState.current_location == str(NAV_ITEMS[i][1])
+        var selected = state.current_location == str(NAV_ITEMS[i][1])
         _nav_button(rect,str(NAV_ITEMS[i][0]),"go|"+str(NAV_ITEMS[i][1]),selected)
     _frame(Rect2(658,475,294,58),Color("#3b2724"),Color("#d2a35f"))
     _nav_button(Rect2(665,482,88,44),"СУМКА","panel|inventory",open_panel=="inventory")
@@ -357,7 +359,7 @@ func _panel_title() -> String:
 
 func _draw_inventory_panel() -> void:
     _panel_hint("Предметы, ингредиенты, улов и материалы. Предметы используются во всех локациях.")
-    var items = GameState.inventory.keys()
+    var items = state.inventory.keys()
     items.sort()
     var shown = min(items.size(),18)
     for i in range(shown):
@@ -370,13 +372,13 @@ func _draw_inventory_panel() -> void:
         _card(Rect2(x,y,190,38),"")
         _item_icon(Vector2(x+20,y+19),item_id)
         _text(str(item["name"]),x+39,y+16,10,Color("#4d3329"))
-        _text("× "+str(GameState.inventory[item_id]),x+39,y+30,9,Color("#815a3d"))
+        _text("× "+str(state.inventory[item_id]),x+39,y+30,9,Color("#815a3d"))
     if items.is_empty():
         _text("Сумка пока пуста.",190,190,14,Color("#4d3329"))
 
 func _draw_recipes_panel() -> void:
     _panel_hint("Выбери рецепт. Открытые блюда используют общий запас ингредиентов.")
-    var recipes = GameState.unlocked_recipes
+    var recipes = state.unlocked_recipes
     for i in range(recipes.size()):
         var id = str(recipes[i])
         if not Content.RECIPES.has(id):
@@ -404,7 +406,7 @@ func _draw_kitchen_panel() -> void:
         _text(str(order["guest"])+" • стол "+str(int(order["seat"])+1),194,178,13,Color("#493129"))
         _text(str(recipe["name"])+" • награда "+str(order.get("reward",recipe["price"]))+" монет",194,200,10,Color("#815a3d"))
         _text("Ожидание: "+str(int(order.get("patience",0)))+" сек.",194,220,9,Color("#9a5b43"))
-        var cooking: Dictionary = GameState.cooking
+        var cooking: Dictionary = state.cooking
         if bool(cooking.get("active",false)):
             var percent = clampf(float(cooking.get("progress",0.0))/float(recipe["time"]),0.0,1.0)
             _text("ГОТОВИТСЯ • "+str(int(percent*100.0))+"%",194,269,12,Color("#493129"))
@@ -418,7 +420,7 @@ func _draw_kitchen_panel() -> void:
             for ingredient in recipe["ingredients"]:
                 line += str(Content.ITEMS[ingredient]["name"])+" "+str(recipe["ingredients"][ingredient])+"   "
             _text(line,194,284,10,Color("#815a3d"))
-            var can = GameState.has_items(recipe["ingredients"])
+            var can = state.has_items(recipe["ingredients"])
             _button(Rect2(194,300,520,42),"НАЧАТЬ ГОТОВИТЬ","cook_order",Color("#a66c3f") if can else Color("#77716a"),Color("#fff0d2"))
     _button(Rect2(178,366,180,38),"КНИГА РЕЦЕПТОВ","panel|recipes",Color("#76503a"),Color("#f1dbb5"))
     _button(Rect2(370,366,180,38),"ЗАПАСЫ","panel|inventory",Color("#76503a"),Color("#f1dbb5"))
@@ -426,11 +428,11 @@ func _draw_kitchen_panel() -> void:
 
 func _draw_orders_panel() -> void:
     _panel_hint("Гости ждут за столиками. Выбери один заказ — официант обслуживает именно этого посетителя.")
-    if GameState.orders.is_empty():
+    if state.orders.is_empty():
         _text("В зале пока тихо. Новые посетители появятся в течение дня.",190,195,14,Color("#493129"))
         return
-    for i in range(min(GameState.orders.size(),4)):
-        var order: Dictionary = GameState.orders[i]
+    for i in range(min(state.orders.size(),4)):
+        var order: Dictionary = state.orders[i]
         var y = 143+i*64
         _card(Rect2(170,y,600,55),"")
         _text(str(order["guest"]),184,y+20,12,Color("#493129"))
@@ -446,7 +448,7 @@ func _draw_quests_panel() -> void:
     for i in range(ids.size()):
         var id = str(ids[i])
         var spec: Dictionary = Content.QUESTS[id]
-        var status: Dictionary = GameState.quests.get(id,{"progress":0,"claimed":false})
+        var status: Dictionary = state.quests.get(id,{"progress":0,"claimed":false})
         var y = 141+i*45
         _card(Rect2(168,y,610,39),"")
         var done = int(status["progress"]) >= int(spec["target"])
@@ -464,9 +466,9 @@ func _draw_staff_panel() -> void:
         var y = 150+i*76
         _card(Rect2(175,y,590,65),"")
         _person_icon(Vector2(203,y+31),i)
-        _text(str(roles[i][1])+" • нанято: "+str(GameState.staff.get(role,0)),230,y+26,13,Color("#493129"))
+        _text(str(roles[i][1])+" • нанято: "+str(state.staff.get(role,0)),230,y+26,13,Color("#493129"))
         _text(str(roles[i][2]),230,y+45,9,Color("#816044"))
-        var price = int(roles[i][3])*(int(GameState.staff.get(role,0))+1)
+        var price = int(roles[i][3])*(int(state.staff.get(role,0))+1)
         _button(Rect2(622,y+13,125,38),"НАНЯТЬ • "+str(price),"hire|"+role,Color("#97623e"),Color("#f7e3c2"))
     _text("Улучшения открывают новые комнаты, места, рецепты и возможности.",182,405,9,Color("#815a3d"))
     _button(Rect2(550,390,205,36),"РАЗВИТИЕ","panel|upgrades",Color("#76503a"),Color("#f1dbb5"))
@@ -474,10 +476,10 @@ func _draw_staff_panel() -> void:
 func _draw_journal_panel() -> void:
     _panel_hint("История хозяйства, знакомства с жителями и финансовые итоги смен.")
     _card(Rect2(174,142,290,245),"ПОСЛЕДНЯЯ СМЕНА")
-    if GameState.last_report.is_empty():
+    if state.last_report.is_empty():
         _text("Отчёт будет после закрытия первого дня.",192,200,11,Color("#493129"))
     else:
-        var rep: Dictionary = GameState.last_report
+        var rep: Dictionary = state.last_report
         _stat(192,190,"День",str(rep.get("day",0)))
         _stat(192,220,"Выручка",str(rep.get("revenue",0))+" мон.")
         _stat(192,250,"Расходы",str(rep.get("expenses",0))+" мон.")
@@ -489,9 +491,9 @@ func _draw_journal_panel() -> void:
     for npc_id in Content.TOWN_NPCS:
         var npc: Dictionary = npc_id
         _text(str(npc["name"]),500,190+n*43,11,Color("#493129"))
-        _text("Доверие: "+str(GameState.town_relationships.get(npc["id"],0)),500,208+n*43,9,Color("#815a3d"))
+        _text("Доверие: "+str(state.town_relationships.get(npc["id"],0)),500,208+n*43,9,Color("#815a3d"))
         n += 1
-    if GameState.day_closed:
+    if state.day_closed:
         _button(Rect2(500,354,240,34),"ОТКРЫТЬ СЛЕДУЮЩИЙ ДЕНЬ","next_day",Color("#668d50"),Color("#fff0d2"))
     else:
         _button(Rect2(500,354,240,34),"ЗАКРЫТЬ СМЕНУ","close_day",Color("#9b5644"),Color("#fff0d2"))
@@ -521,12 +523,12 @@ func _draw_map_panel() -> void:
         var x = 175+col*300
         var y = 140+row*65
         var id = str(entries[i][1])
-        var unlocked = GameState.unlocked_locations.has(id) or id == "festival" and GameState.current_event.get("active",false)
+        var unlocked = state.unlocked_locations.has(id) or id == "festival" and state.current_event.get("active",false)
         _button(Rect2(x,y,275,50),str(entries[i][0]),"go|"+id,Color("#98613d") if unlocked else Color("#77716a"),Color("#f7e3c2"))
 
 func _draw_dialogue_panel() -> void:
     var npc: Dictionary = _npc_data(active_dialogue)
-    _panel_hint(str(npc.get("role","Житель"))+" • доверие "+str(GameState.town_relationships.get(active_dialogue,0)))
+    _panel_hint(str(npc.get("role","Житель"))+" • доверие "+str(state.town_relationships.get(active_dialogue,0)))
     _card(Rect2(174,145,592,132),"РАЗГОВОР")
     _person_icon(Vector2(220,210),0)
     _text(str(npc.get("name","Житель")),258,190,14,Color("#493129"))
@@ -538,9 +540,9 @@ func _draw_dialogue_panel() -> void:
 func _draw_festival_panel() -> void:
     _panel_hint("Ярмарка длится ограниченное время. Подай готовое блюдо жюри и набери очки.")
     _card(Rect2(180,145,580,105),"ЯРМАРКА ПЕРЕКРЁСТКА")
-    _text("Осталось: "+str(int(GameState.current_event.get("remaining",0)))+" сек.",200,190,13,Color("#493129"))
-    _text("Очки: "+str(GameState.current_event.get("score",0))+" / 30",200,218,12,Color("#80513a"))
-    _bar(Rect2(430,193,290,14),clampf(float(GameState.current_event.get("score",0))/30.0,0.0,1.0))
+    _text("Осталось: "+str(int(state.current_event.get("remaining",0)))+" сек.",200,190,13,Color("#493129"))
+    _text("Очки: "+str(state.current_event.get("score",0))+" / 30",200,218,12,Color("#80513a"))
+    _bar(Rect2(430,193,290,14),clampf(float(state.current_event.get("score",0))/30.0,0.0,1.0))
     _text("Выбери блюдо из сумки. Редкое блюдо ценится выше.",195,278,10,Color("#815a3d"))
     var dishes = ["stew","roast","berry_pie","grilled_fish"]
     for i in range(dishes.size()):
@@ -550,7 +552,7 @@ func _draw_festival_panel() -> void:
 
 func _draw_rooms_panel() -> void:
     _panel_hint("Гостевые комнаты приносят ежедневный доход. Улучшение повышает число мест.")
-    var levels = int(GameState.upgrades.get("rooms",0))
+    var levels = int(state.upgrades.get("rooms",0))
     _card(Rect2(180,150,580,160),"ГОСТЕВОЙ ЭТАЖ")
     _text("Уровень комнат: "+str(levels),204,202,15,Color("#493129"))
     _text("Ночёвки за день: "+str(levels*18)+" монет",204,230,11,Color("#815a3d"))
@@ -583,7 +585,7 @@ func _draw_upgrades_panel() -> void:
         var x = 170+(i%2)*310
         var y = 145+int(i/2)*83
         _card(Rect2(x,y,292,70),"")
-        _text(str(s[1])+" • ур. "+str(GameState.upgrades.get(s[0],0)),x+12,y+25,11,Color("#493129"))
+        _text(str(s[1])+" • ур. "+str(state.upgrades.get(s[0],0)),x+12,y+25,11,Color("#493129"))
         _text(str(s[2]),x+12,y+43,8,Color("#815a3d"))
         _button(Rect2(x+196,y+16,85,36),"УЛУЧШИТЬ","upgrade|"+str(s[0]),Color("#98613d"),Color("#f7e3c2"))
 
@@ -621,7 +623,7 @@ func _draw_fishing_panel() -> void:
         _button(Rect2(205,275,520,46),"ПОДСЕЧЬ!","fish_reel",Color("#b16c42"),Color("#fff0d2"))
     else:
         _button(Rect2(205,275,520,46),"ВЫБРАТЬ МЕСТО","fish_open",Color("#76503a"),Color("#f7e3c2"))
-    _text("Наживка: "+str(GameState.inventory.get("bait",0))+" • Силы: "+str(GameState.stamina)+"/"+str(GameState.max_stamina),205,352,10,Color("#815a3d"))
+    _text("Наживка: "+str(state.inventory.get("bait",0))+" • Силы: "+str(state.stamina)+"/"+str(state.max_stamina),205,352,10,Color("#815a3d"))
 
 
 func _draw_help_panel() -> void:
@@ -652,7 +654,7 @@ func _draw_actor_status(actor: Dictionary) -> void:
     pass
 
 func _add_world_hitboxes() -> void:
-    var loc = GameState.current_location
+    var loc = state.current_location
     if open_panel != "":
         return
     if loc == "tavern":
@@ -670,7 +672,7 @@ func _add_world_hitboxes() -> void:
             _hit(Rect2(p.x-24,p.y-42,48,52),"dialogue|"+str(id))
         _hit(Rect2(350,85,110,110),"open_shop")
         _hit(Rect2(25,190,130,70),"open_shop")
-        if GameState.current_event.get("active",false):
+        if state.current_event.get("active",false):
             _hit(Rect2(370,165,220,130),"go|festival")
     elif loc == "farm":
         for i in range(FARM_PLOTS.size()):
@@ -717,8 +719,8 @@ func _do_action(action: String) -> void:
     var arg = str(bits[1]) if bits.size() > 1 else ""
     match command:
         "go":
-            if GameState.unlocked_locations.has(arg) or arg == "festival" and GameState.current_event.get("active",false):
-                GameState.current_location = arg
+            if state.unlocked_locations.has(arg) or arg == "festival" and state.current_event.get("active",false):
+                state.current_location = arg
                 open_panel = ""
                 _sync_world_people()
                 _say("Ты прибыл: "+str(Content.LOCATION_NAMES.get(arg,arg)))
@@ -744,20 +746,20 @@ func _do_action(action: String) -> void:
         "upgrade":
             buy_upgrade(arg)
         "claim":
-            if GameState.claim_quest(arg):
+            if state.claim_quest(arg):
                 _say("Награда получена!")
         "next_day":
-            GameState.next_day()
+            state.next_day()
             visitor_list.clear()
             actor_list.clear()
             _rebuild_staff()
             spawn_timer = 4.0
             open_panel = ""
         "close_day":
-            if not GameState.orders.is_empty() or not visitor_list.is_empty():
+            if not state.orders.is_empty() or not visitor_list.is_empty():
                 _say("Сначала обслужи гостей и дождись, пока они уйдут.")
             else:
-                GameState.close_day()
+                state.close_day()
                 open_panel = "journal"
         "farm_plot":
             interact_farm(int(arg))
@@ -807,7 +809,7 @@ func _do_action(action: String) -> void:
             selected_seed = arg
             open_panel = ""
         "save":
-            GameState.save_game()
+            state.save_game()
             _say("Прогресс сохранён.")
         "fish_ready":
             open_panel = "help"
@@ -818,18 +820,18 @@ func _draw_farm_plots_dummy() -> void:
     pass
 
 func _process_arrivals(delta: float) -> void:
-    if GameState.day_closed:
+    if state.day_closed:
         return
-    if GameState.current_location == "tavern":
+    if state.current_location == "tavern":
         spawn_timer -= delta
         if spawn_timer <= 0.0 and visitor_list.size() < TABLE_SEATS.size() and _free_seat() >= 0:
             _spawn_guest()
             spawn_timer = randf_range(24.0,34.0)
-    for order in GameState.orders:
+    for order in state.orders:
         if str(order.get("status","")) == "waiting" or str(order.get("status","")) == "waiting_food":
             order["patience"] = maxf(0.0,float(order.get("patience",100.0))-delta)
     var expired: Array = []
-    for order in GameState.orders:
+    for order in state.orders:
         if float(order.get("patience",1.0)) <= 0.0:
             expired.append(int(order["id"]))
     for order_id in expired:
@@ -851,12 +853,12 @@ func _spawn_guest() -> void:
     if seat < 0:
         return
     var guest_names = ["Эдрик, стражник","Мира, травница","Бран, наёмник","Лисса, менестрель","Торен, купец","Элла, странница","Роуэн, следопыт","Нора, швея"]
-    var recipe_ids = GameState.unlocked_recipes
+    var recipe_ids = state.unlocked_recipes
     var guest_name = guest_names[randi()%guest_names.size()]
     var recipe = str(recipe_ids[randi()%recipe_ids.size()])
-    var id = GameState.order_serial
-    GameState.order_serial += 1
-    GameState.orders.append({"id":id,"guest":guest_name,"recipe":recipe,"seat":seat,"patience":150.0,"status":"arriving","reward":int(Content.RECIPES[recipe]["price"])+5})
+    var id = state.order_serial
+    state.order_serial += 1
+    state.orders.append({"id":id,"guest":guest_name,"recipe":recipe,"seat":seat,"patience":150.0,"status":"arriving","reward":int(Content.RECIPES[recipe]["price"])+5})
     var path = _guest_route(seat)
     visitor_list.append({"id":id,"name":guest_name,"role":"guest","row":0,"position":GUEST_ENTRY,"seat":seat,"seat_position":TABLE_SEATS[seat],"path":path,"path_index":0,"state":"arriving","walking":true,"speed":56.0,"timer":0.0,"phase":randf()*6.0,"tint":_guest_tint(id)})
     _say(guest_name+" вошёл в трактир и ищет свободное место.")
@@ -878,9 +880,9 @@ func _rebuild_staff() -> void:
     actor_list.append(_make_actor("host",HOST_HOME,3,"supervise"))
     actor_list.append(_make_actor("cook",COOK_HOME,2,"working"))
     actor_list.append(_make_actor("server",WAITER_HOME,1,"standby"))
-    if int(GameState.staff.get("server",0)) > 1:
+    if int(state.staff.get("server",0)) > 1:
         actor_list.append(_make_actor("server",WAITER_HOME+Vector2(22,0),1,"standby"))
-    if int(GameState.staff.get("cook",0)) > 1:
+    if int(state.staff.get("cook",0)) > 1:
         actor_list.append(_make_actor("cook",COOK_HOME+Vector2(18,0),2,"working"))
 
 func _make_actor(role: String, pos: Vector2, row: int, state: String) -> Dictionary:
@@ -888,7 +890,7 @@ func _make_actor(role: String, pos: Vector2, row: int, state: String) -> Diction
 
 func _rebuild_visitors() -> void:
     visitor_list.clear()
-    for order in GameState.orders:
+    for order in state.orders:
         var seat = int(order.get("seat",0))
         var actor = {"id":int(order["id"]),"name":str(order.get("guest","Путник")),"role":"guest","row":0,"position":TABLE_SEATS[seat],"seat":seat,"seat_position":TABLE_SEATS[seat],"path":[],"path_index":0,"state":"waiting","walking":false,"speed":56.0,"timer":0.0,"phase":randf()*5.0,"tint":_guest_tint(int(order["id"]))}
         if str(order.get("status","")) == "eating":
@@ -898,7 +900,7 @@ func _rebuild_visitors() -> void:
 
 func _sync_world_people() -> void:
     world_people.clear()
-    match GameState.current_location:
+    match state.current_location:
         "town":
             var rows = [0,3,1,2]
             var ids = ["bram","mara","elin","oswin"]
@@ -926,7 +928,7 @@ func _process_visitors(delta: float) -> void:
                     actor["state"] = "waiting"
                     var idx = _find_order(int(actor["id"]))
                     if idx >= 0:
-                        GameState.orders[idx]["status"] = "waiting"
+                        state.orders[idx]["status"] = "waiting"
                     _say(str(actor["name"])+" занял место за столом.")
                 else:
                     visitor_list.remove_at(i)
@@ -966,7 +968,7 @@ func _process_staff(delta: float) -> void:
                     visitor_list[gi]["timer"] = 7.0
                 var oi = _find_order(guest_id)
                 if oi >= 0:
-                    GameState.orders[oi]["status"] = "eating"
+                    state.orders[oi]["status"] = "eating"
                 actor["timer"] = 0.8
                 actor["mode"] = "serving"
         elif mode == "serving":
@@ -1015,72 +1017,72 @@ func accept_order(order_id: int) -> void:
     var i = _find_order(order_id)
     if i < 0:
         return
-    if GameState.active_order_id >= 0 or bool(GameState.cooking.get("active",false)) or bool(GameState.cooking.get("ready",false)):
+    if state.active_order_id >= 0 or bool(state.cooking.get("active",false)) or bool(state.cooking.get("ready",false)):
         _say("Сначала заверши уже принятый заказ.")
         return
-    if str(GameState.orders[i].get("status","")) != "waiting":
+    if str(state.orders[i].get("status","")) != "waiting":
         return
-    GameState.active_order_id = order_id
-    GameState.orders[i]["status"] = "waiting_food"
+    state.active_order_id = order_id
+    state.orders[i]["status"] = "waiting_food"
     var vi = _find_visitor(order_id)
     if vi >= 0:
         visitor_list[vi]["state"] = "waiting_food"
-    selected_recipe = str(GameState.orders[i]["recipe"])
+    selected_recipe = str(state.orders[i]["recipe"])
     open_panel = "kitchen"
     _say("Заказ принят: "+str(Content.RECIPES[selected_recipe]["name"]))
 
 func begin_cooking() -> bool:
-    if GameState.active_order_id < 0:
+    if state.active_order_id < 0:
         _say("Сначала прими заказ.")
         return false
     var recipe: Dictionary = Content.RECIPES.get(selected_recipe,{})
     if recipe.is_empty():
         return false
-    if not GameState.has_items(recipe["ingredients"]):
+    if not state.has_items(recipe["ingredients"]):
         _say("Не хватает ингредиентов. Проверь склад или рынок.")
         open_panel = "shop"
         return false
-    if not GameState.consume_items(recipe["ingredients"]):
+    if not state.consume_items(recipe["ingredients"]):
         return false
-    GameState.cooking = {"active":true,"recipe":selected_recipe,"progress":0.0,"quality":1.0,"ready":false}
+    state.cooking = {"active":true,"recipe":selected_recipe,"progress":0.0,"quality":1.0,"ready":false}
     _say("Повар начал готовить: "+str(recipe["name"]))
     return true
 
 func _process_cooking(delta: float) -> void:
-    if not bool(GameState.cooking.get("active",false)):
+    if not bool(state.cooking.get("active",false)):
         return
-    var id = str(GameState.cooking.get("recipe","stew"))
+    var id = str(state.cooking.get("recipe","stew"))
     var recipe: Dictionary = Content.RECIPES.get(id,Content.RECIPES["stew"])
-    var speed = 1.0 + float(GameState.staff.get("cook",1)-1)*0.12 + float(GameState.upgrades.get("hearth",0))*0.15
-    GameState.cooking["progress"] = float(GameState.cooking["progress"])+delta*speed
+    var speed = 1.0 + float(state.staff.get("cook",1)-1)*0.12 + float(state.upgrades.get("hearth",0))*0.15
+    state.cooking["progress"] = float(state.cooking["progress"])+delta*speed
     var limit = float(recipe["time"])
-    if float(GameState.cooking["progress"]) >= limit:
-        GameState.cooking["active"] = false
-        GameState.cooking["ready"] = true
-        GameState.cooking["quality"] = 1.0 if float(GameState.cooking["progress"]) < limit+4.0 else 0.55
-        GameState.add_item(id,1)
-        GameState.tutorial_flags["first_recipe"] = true
+    if float(state.cooking["progress"]) >= limit:
+        state.cooking["active"] = false
+        state.cooking["ready"] = true
+        state.cooking["quality"] = 1.0 if float(state.cooking["progress"]) < limit+4.0 else 0.55
+        state.add_item(id,1)
+        state.tutorial_flags["first_recipe"] = true
         _say("Блюдо готово: "+str(recipe["name"]))
 
 func serve_order() -> bool:
-    var order_id = GameState.active_order_id
+    var order_id = state.active_order_id
     var oi = _find_order(order_id)
-    var dish_id = str(GameState.cooking.get("recipe",""))
-    if oi < 0 or not bool(GameState.cooking.get("ready",false)):
+    var dish_id = str(state.cooking.get("recipe",""))
+    if oi < 0 or not bool(state.cooking.get("ready",false)):
         _say("Сначала приготовь блюдо.")
         return false
-    if not GameState.remove_item(dish_id,1):
+    if not state.remove_item(dish_id,1):
         _say("Готовое блюдо не найдено в запасах.")
         return false
     var guest_index = _find_visitor(order_id)
     if guest_index < 0:
         _say("Гость уже покинул трактир.")
         return false
-    var seat = int(GameState.orders[oi]["seat"])
+    var seat = int(state.orders[oi]["seat"])
     var server = _available_server()
     if server < 0:
         _say("Все официанты заняты. Подожди немного.")
-        GameState.add_item(dish_id,1)
+        state.add_item(dish_id,1)
         return false
     var path = _waiter_route(seat)
     actor_list[server]["mode"] = "deliver"
@@ -1089,13 +1091,13 @@ func serve_order() -> bool:
     actor_list[server]["path_index"] = 0
     actor_list[server]["walking"] = true
     actor_list[server]["target"] = path[0]
-    GameState.orders[oi]["status"] = "in_delivery"
-    GameState.orders[oi]["delivered_item"] = dish_id
-    GameState.orders[oi]["reward"] = int(Content.RECIPES[dish_id]["price"]*float(GameState.cooking.get("quality",1.0)))
+    state.orders[oi]["status"] = "in_delivery"
+    state.orders[oi]["delivered_item"] = dish_id
+    state.orders[oi]["reward"] = int(Content.RECIPES[dish_id]["price"]*float(state.cooking.get("quality",1.0)))
     visitor_list[guest_index]["state"] = "waiting_delivery"
-    GameState.cooking = {"active":false,"recipe":"","progress":0.0,"quality":1.0,"ready":false}
-    GameState.active_order_id = -1
-    GameState.save_game()
+    state.cooking = {"active":false,"recipe":"","progress":0.0,"quality":1.0,"ready":false}
+    state.active_order_id = -1
+    state.save_game()
     _say("Официант несёт заказ к столу "+str(seat+1)+".")
     return true
 
@@ -1103,15 +1105,15 @@ func _complete_guest_order(order_id: int) -> void:
     var oi = _find_order(order_id)
     if oi < 0:
         return
-    var reward = int(GameState.orders[oi].get("reward",20))
-    GameState.coins += reward
-    GameState.progress["revenue_today"] = int(GameState.progress.get("revenue_today",0))+reward
-    GameState.update_progress("guests_served",1)
-    GameState.update_progress("orders_fulfilled",1)
-    GameState.add_xp(22)
-    GameState.reputation += 1
-    GameState.orders.remove_at(oi)
-    GameState.save_game()
+    var reward = int(state.orders[oi].get("reward",20))
+    state.coins += reward
+    state.progress["revenue_today"] = int(state.progress.get("revenue_today",0))+reward
+    state.update_progress("guests_served",1)
+    state.update_progress("orders_fulfilled",1)
+    state.add_xp(22)
+    state.reputation += 1
+    state.orders.remove_at(oi)
+    state.save_game()
     _say("Гость поблагодарил за еду. Получено "+str(reward)+" монет.")
 
 func _lose_order(order_id: int) -> void:
@@ -1124,12 +1126,12 @@ func _lose_order(order_id: int) -> void:
         actor["walking"] = true
     var oi = _find_order(order_id)
     if oi >= 0:
-        GameState.orders.remove_at(oi)
-    GameState.progress["guests_lost"] = int(GameState.progress.get("guests_lost",0))+1
-    GameState.reputation = maxi(0,GameState.reputation-1)
-    if GameState.active_order_id == order_id:
-        GameState.active_order_id = -1
-        GameState.cooking = {"active":false,"recipe":"","progress":0.0,"quality":1.0,"ready":false}
+        state.orders.remove_at(oi)
+    state.progress["guests_lost"] = int(state.progress.get("guests_lost",0))+1
+    state.reputation = maxi(0,state.reputation-1)
+    if state.active_order_id == order_id:
+        state.active_order_id = -1
+        state.cooking = {"active":false,"recipe":"","progress":0.0,"quality":1.0,"ready":false}
     _say("Гость не дождался и ушёл. Репутация немного снизилась.")
 
 func _process_fishing(delta: float) -> void:
@@ -1144,13 +1146,13 @@ func cast_line() -> bool:
     if str(fishing["mode"]) != "ready":
         _say("Сначала выбери место у воды.")
         return false
-    if int(GameState.inventory.get("bait",0)) > 0:
-        GameState.remove_item("bait",1)
-    elif int(GameState.stamina) < 15:
+    if int(state.inventory.get("bait",0)) > 0:
+        state.remove_item("bait",1)
+    elif int(state.stamina) < 15:
         _say("Ты слишком устал для рыбалки.")
         return false
     else:
-        GameState.stamina -= 15
+        state.stamina -= 15
     fishing["mode"] = "waiting"
     fishing["timer"] = randf_range(3.0,7.0)
     _say("Леска ушла под воду. Жди поклёвки...")
@@ -1164,50 +1166,50 @@ func reel_fish() -> bool:
     var item_id = "fish"
     var item_name = "Рыба"
     var amount = 1
-    if roll > 95 and GameState.season_index == 1:
+    if roll > 95 and state.season_index == 1:
         item_id = "crystal"
         item_name = "Светящийся угорь"
-    GameState.add_item(item_id,amount)
-    GameState.update_progress("fish_caught",1)
+    state.add_item(item_id,amount)
+    state.update_progress("fish_caught",1)
     fishing["mode"] = "ready"
     _say("Улов: "+item_name+"!")
-    GameState.add_xp(8)
+    state.add_xp(8)
     return true
 
 func interact_farm(index: int) -> void:
-    if index < 0 or index >= GameState.farm_plots.size():
+    if index < 0 or index >= state.farm_plots.size():
         return
-    var plot: Dictionary = GameState.farm_plots[index]
+    var plot: Dictionary = state.farm_plots[index]
     var crop = str(plot.get("crop",""))
     if crop == "":
         var seed_crop = {"carrot_seed":"carrot","potato_seed":"potato","berry_seed":"berries"}
         var seed_id = selected_seed
-        if not GameState.remove_item(seed_id,1):
+        if not state.remove_item(seed_id,1):
             _say("Нет семян. Купи их на рынке.")
             open_panel = "shop"
             return
         plot["crop"] = str(seed_crop.get(seed_id,"carrot"))
         plot["growth"] = 0.0
         plot["watered"] = true
-        GameState.farm_plots[index] = plot
+        state.farm_plots[index] = plot
         _say("Семена посажены. Не забывай поливать грядку.")
     elif float(plot.get("growth",0.0)) >= 100.0:
-        var amount = 2 if GameState.upgrades.get("garden",0)>0 else 1
-        GameState.add_item(crop,amount)
-        GameState.update_progress("harvested",1)
-        GameState.farm_plots[index] = {"crop":"","growth":0.0,"watered":false,"fertiliser":false}
-        GameState.tutorial_flags["first_harvest"] = true
-        GameState.add_xp(10)
+        var amount = 2 if state.upgrades.get("garden",0)>0 else 1
+        state.add_item(crop,amount)
+        state.update_progress("harvested",1)
+        state.farm_plots[index] = {"crop":"","growth":0.0,"watered":false,"fertiliser":false}
+        state.tutorial_flags["first_harvest"] = true
+        state.add_xp(10)
         _say("Урожай собран: "+str(Content.ITEMS.get(crop,{"name":crop})["name"])+" × "+str(amount))
     else:
-        if GameState.stamina < 3:
+        if state.stamina < 3:
             _say("Не хватает сил для полива.")
         else:
-            GameState.stamina -= 3
+            state.stamina -= 3
             plot["watered"] = true
-            GameState.farm_plots[index] = plot
+            state.farm_plots[index] = plot
             _say("Грядка полита. Рост: "+str(int(plot["growth"]))+"%")
-    GameState.save_game()
+    state.save_game()
 
 func mine_node(index: int) -> void:
     if index < 0 or index >= mine_nodes.size():
@@ -1215,10 +1217,10 @@ func mine_node(index: int) -> void:
     if bool(mine_nodes[index].get("depleted",false)):
         _say("Здесь больше ничего не осталось.")
         return
-    if GameState.stamina < 12:
+    if state.stamina < 12:
         _say("Ты слишком устал. Отдохни в трактире.")
         return
-    GameState.stamina -= 12
+    state.stamina -= 12
     mine_nodes[index]["hits"] = int(mine_nodes[index].get("hits",0))+1
     var kind = str(mine_nodes[index]["kind"])
     var item = "iron_ore" if kind == "iron" else "stone"
@@ -1226,11 +1228,11 @@ func mine_node(index: int) -> void:
     if randf() < 0.12:
         item = "crystal"
         amount = 1
-    GameState.add_item(item,amount)
-    GameState.update_progress("ore_mined",amount)
+    state.add_item(item,amount)
+    state.update_progress("ore_mined",amount)
     if int(mine_nodes[index]["hits"]) >= 3:
         mine_nodes[index]["depleted"] = true
-    GameState.add_xp(7)
+    state.add_xp(7)
     _say("Добыто: "+str(Content.ITEMS.get(item,{"name":item})["name"])+" × "+str(amount))
 
 func _reset_mine_nodes() -> void:
@@ -1242,45 +1244,45 @@ func buy_item(item_id: String, amount: int = 1) -> bool:
     if not Content.SHOP.has(item_id):
         return false
     var price = int(Content.SHOP[item_id]["price"])*amount
-    if GameState.coins < price:
+    if state.coins < price:
         _say("Не хватает монет.")
         return false
-    GameState.coins -= price
-    GameState.progress["expenses_today"] = int(GameState.progress.get("expenses_today",0))+price
-    GameState.add_item(item_id,amount)
+    state.coins -= price
+    state.progress["expenses_today"] = int(state.progress.get("expenses_today",0))+price
+    state.add_item(item_id,amount)
     _say("Куплено: "+str(Content.ITEMS[item_id]["name"])+" × "+str(amount))
-    GameState.save_game()
+    state.save_game()
     return true
 
 func hire_staff(role: String) -> bool:
-    if not GameState.staff.has(role):
+    if not state.staff.has(role):
         return false
-    var price = {"cook":95,"server":85,"host":110}.get(role,100)*(int(GameState.staff[role])+1)
-    if int(GameState.staff[role]) >= 3 or GameState.coins < price:
+    var price = {"cook":95,"server":85,"host":110}.get(role,100)*(int(state.staff[role])+1)
+    if int(state.staff[role]) >= 3 or state.coins < price:
         _say("Не хватает монет или все места этой должности заняты.")
         return false
-    GameState.coins -= price
-    GameState.progress["expenses_today"] = int(GameState.progress.get("expenses_today",0))+price
-    GameState.staff[role] = int(GameState.staff[role])+1
+    state.coins -= price
+    state.progress["expenses_today"] = int(state.progress.get("expenses_today",0))+price
+    state.staff[role] = int(state.staff[role])+1
     _rebuild_staff()
     _say("Новый сотрудник принят на работу.")
     return true
 
 func buy_upgrade(key: String) -> bool:
     var costs = {"hearth":160,"pantry":130,"rooms":180,"tables":210,"garden":145}
-    if not costs.has(key) or GameState.coins < int(costs[key]):
+    if not costs.has(key) or state.coins < int(costs[key]):
         _say("Не хватает монет для улучшения.")
         return false
-    if int(GameState.upgrades.get(key,0)) >= 3:
+    if int(state.upgrades.get(key,0)) >= 3:
         _say("Это улучшение уже достигло максимума.")
         return false
-    GameState.coins -= int(costs[key])
-    GameState.upgrades[key] = int(GameState.upgrades.get(key,0))+1
-    GameState.progress["expenses_today"] = int(GameState.progress.get("expenses_today",0))+int(costs[key])
-    if key == "rooms" and not GameState.unlocked_locations.has("rooms"):
-        GameState.unlocked_locations.append("rooms")
+    state.coins -= int(costs[key])
+    state.upgrades[key] = int(state.upgrades.get(key,0))+1
+    state.progress["expenses_today"] = int(state.progress.get("expenses_today",0))+int(costs[key])
+    if key == "rooms" and not state.unlocked_locations.has("rooms"):
+        state.unlocked_locations.append("rooms")
     _say("Улучшение завершено: "+key)
-    GameState.add_xp(15)
+    state.add_xp(15)
     return true
 
 func craft_item(plan_id: String) -> bool:
@@ -1293,12 +1295,12 @@ func craft_item(plan_id: String) -> bool:
     if not plans.has(plan_id):
         return false
     var plan: Dictionary = plans[plan_id]
-    if not GameState.consume_items(plan["cost"]):
+    if not state.consume_items(plan["cost"]):
         _say("Не хватает материалов.")
         return false
-    GameState.add_item(str(plan["result"]),int(plan["amount"]))
-    GameState.update_progress("crafted",1)
-    GameState.add_xp(8)
+    state.add_item(str(plan["result"]),int(plan["amount"]))
+    state.update_progress("crafted",1)
+    state.add_xp(8)
     _say("Изготовлено: "+plan_id)
     return true
 
@@ -1311,7 +1313,7 @@ func start_brew(item_id: String) -> void:
     for batch in cellar_batches:
         if not bool(batch.get("active",false)):
             var requirements = {"water":1,"wheat":2} if item_id=="ale" else {"water":1,"berries":2}
-            if GameState.consume_items(requirements):
+            if state.consume_items(requirements):
                 batch["active"] = true
                 batch["item"] = item_id
                 batch["remaining"] = 40.0 if item_id=="ale" else 55.0
@@ -1330,49 +1332,49 @@ func _process_cellar(delta: float) -> void:
             batch["remaining"] = float(batch["remaining"])-delta
             if float(batch["remaining"]) <= 0.0:
                 batch["active"] = false
-                GameState.add_item(str(batch["item"]),1)
+                state.add_item(str(batch["item"]),1)
                 _say("Готово! Напиток добавлен в сумку.")
 
 func submit_festival_dish() -> void:
-    if not GameState.current_event.get("active",false):
+    if not state.current_event.get("active",false):
         _say("Сейчас ярмарка не проводится.")
         return
-    if not GameState.remove_item(festival_dish_selected,1):
+    if not state.remove_item(festival_dish_selected,1):
         _say("Такого готового блюда нет в сумке.")
         return
     var base = int(Content.ITEMS.get(festival_dish_selected,{"price":10})["price"])
     var points = maxi(5,int(base/2))
-    GameState.add_festival_points(points)
+    state.add_festival_points(points)
     _say("Жюри приняло блюдо. Получено "+str(points)+" очков.")
-    if not GameState.current_event.get("active",false):
+    if not state.current_event.get("active",false):
         open_panel = "journal"
 
 func unlock_recipe(recipe_id: String) -> void:
-    if not Content.RECIPES.has(recipe_id) or GameState.unlocked_recipes.has(recipe_id):
+    if not Content.RECIPES.has(recipe_id) or state.unlocked_recipes.has(recipe_id):
         return
     var spec: Dictionary = Content.RECIPES[recipe_id]
-    if GameState.tavern_level < int(spec["level"]):
+    if state.tavern_level < int(spec["level"]):
         _say("Нужен уровень трактира "+str(spec["level"])+".")
         return
-    GameState.unlocked_recipes.append(recipe_id)
+    state.unlocked_recipes.append(recipe_id)
     _say("Открыт новый рецепт: "+str(spec["name"]))
 
 func talk_to_npc(npc_id: String) -> void:
-    if not GameState.town_relationships.has(npc_id):
+    if not state.town_relationships.has(npc_id):
         return
-    GameState.town_relationships[npc_id] = mini(100,int(GameState.town_relationships[npc_id])+1)
-    GameState.update_progress("people_met",1)
+    state.town_relationships[npc_id] = mini(100,int(state.town_relationships[npc_id])+1)
+    state.update_progress("people_met",1)
     _say("Разговор укрепил знакомство.")
     open_panel = "dialogue"
 
 func gift_to_npc(npc_id: String) -> void:
     var npc = _npc_data(npc_id)
     var gift = str(npc.get("gift","berries"))
-    if not GameState.remove_item(gift,1):
+    if not state.remove_item(gift,1):
         _say("Нет подходящего подарка. Можно купить его на рынке.")
         return
-    GameState.town_relationships[npc_id] = mini(100,int(GameState.town_relationships[npc_id])+8)
-    GameState.add_xp(7)
+    state.town_relationships[npc_id] = mini(100,int(state.town_relationships[npc_id])+8)
+    state.add_xp(7)
     _say(str(npc["name"])+" благодарит за подарок.")
 
 func _npc_data(npc_id: String) -> Dictionary:
@@ -1388,8 +1390,8 @@ func _available_server() -> int:
     return -1
 
 func _find_order(order_id: int) -> int:
-    for i in range(GameState.orders.size()):
-        if int(GameState.orders[i].get("id",-1)) == order_id:
+    for i in range(state.orders.size()):
+        if int(state.orders[i].get("id",-1)) == order_id:
             return i
     return -1
 
@@ -1400,7 +1402,7 @@ func _find_visitor(order_id: int) -> int:
     return -1
 
 func _get_active_order() -> Dictionary:
-    return GameState.orders[_find_order(GameState.active_order_id)] if _find_order(GameState.active_order_id)>=0 else {}
+    return state.orders[_find_order(state.active_order_id)] if _find_order(state.active_order_id)>=0 else {}
 
 func _status_name(status: String) -> String:
     var names = {"waiting":"ЖДЁТ ЗАКАЗ","waiting_food":"ГОТОВИМ","in_delivery":"НЕСУТ","eating":"ЕСТ","arriving":"ВХОДИТ"}
@@ -1412,9 +1414,9 @@ func _on_notification(message: String) -> void:
 func _say(message: String) -> void:
     notice = message
     notice_timer = 4.5
-    GameState.message_log.push_front(message)
-    while GameState.message_log.size()>12:
-        GameState.message_log.pop_back()
+    state.message_log.push_front(message)
+    while state.message_log.size()>12:
+        state.message_log.pop_back()
 
 func _panel_hint(text: String) -> void:
     _text(text,170,126,9,Color("#78543c"))
