@@ -1,0 +1,79 @@
+func _staff_card(rect, title, description, role, price):
+    _card(rect, title)
+    _draw_person_icon(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + 91))
+    _text_center(description, Rect2(rect.position.x + 8, rect.position.y + 131, rect.size.x - 16, 25), 10, INK)
+    _text_center("Нанято: " + str(staff[role]), Rect2(rect.position.x + 8, rect.position.y + 157, rect.size.x - 16, 20), 11, Color("#855536"))
+    _button(Rect2(rect.position.x + 12, rect.position.y + 190, rect.size.x - 24, 38), "НАНЯТЬ • " + str(price), "hire:" + str(role), Color("#bd8147"), PAPER)
+
+
+func _draw_upgrade_panel():
+    _panel_heading("Сначала открой двери, затем постепенно улучшай каждый уголок.")
+    _upgrade_card(Rect2(168, 151, 190, 244), "КАМИН", "Готовка быстрее.", "hearth", 55)
+    _upgrade_card(Rect2(374, 151, 190, 244), "КЛАДОВАЯ", "Больше продуктов.", "pantry", 45)
+    _upgrade_card(Rect2(580, 151, 190, 244), "ОБЕДЕННЫЙ ЗАЛ", "Больше гостей.", "tables", 65)
+
+
+func _upgrade_card(rect, title, description, key, price):
+    _card(rect, title)
+    _draw_upgrade_icon(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + 93), key)
+    _text_center(description, Rect2(rect.position.x + 8, rect.position.y + 133, rect.size.x - 16, 24), 10, INK)
+    _text_center("Уровень " + str(upgrades[key]), Rect2(rect.position.x + 8, rect.position.y + 157, rect.size.x - 16, 20), 11, Color("#855536"))
+    _button(Rect2(rect.position.x + 12, rect.position.y + 190, rect.size.x - 24, 38), "УЛУЧШИТЬ • " + str(price), "upgrade:" + str(key), Color("#bd8147"), PAPER)
+
+
+func _draw_market_panel():
+    _panel_heading("Поставщики привезут свежие продукты. Покупки доступны в кладовой.")
+    _card(Rect2(180, 160, 570, 190), "ТОРГОВЕЦ У СТАРОГО МОСТА")
+    _text_center("Сегодня рынок работает до заката.", Rect2(200, 218, 530, 24), 15, INK)
+    _text_center("Открой кладовую, чтобы купить ингредиенты для блюд.", Rect2(200, 248, 530, 22), 11, Color("#855536"))
+    _button(Rect2(330, 290, 270, 42), "ПЕРЕЙТИ К ЗАПАСАМ", "panel:pantry", Color("#bd8147"), PAPER)
+
+
+func _draw_guests_panel():
+    _panel_heading("Посетители приходят, выбирают столик и ждут свой заказ.")
+    _card(Rect2(180, 150, 565, 235), "ЗАЛ СЕЙЧАС")
+    _text("В трактире: " + str(visitor_actors.size()), 204, 198, 13, INK)
+    _text("Ожидают блюда: " + str(orders.size()), 204, 224, 12, Color("#855536"))
+    _text("Обслужено сегодня: " + str(guests_served), 204, 250, 12, Color("#855536"))
+    _text("Репутация: " + str(reputation) + " / 10", 204, 276, 12, Color("#855536"))
+    var visible_count = min(orders.size(), 4)
+    for i in range(visible_count):
+        var order = orders[i]
+        var guest_y = 310 + i * 19
+        var recipe_name = str(RECIPES[str(order["recipe"])]["name"])
+        _text(str(order["guest"]) + " — " + recipe_name, 204, guest_y, 10, INK)
+
+
+func _draw_events_panel():
+    if is_tavern_open:
+        _panel_heading("Первый рабочий день. Закрой двери, когда закончишь обслуживание.")
+        _card(Rect2(180, 160, 565, 185), "СЕГОДНЯ В ТРАКТИРЕ")
+        _text("• Гости приходят автоматически и занимают свободные места.", 204, 218, 12, INK)
+        _text("• Прими заказ, приготовь блюдо и отправь официантку.", 204, 250, 12, INK)
+        _text("• Завершить день можно, когда все гости ушли.", 204, 282, 12, INK)
+        _button(Rect2(320, 365, 290, 42), "ЗАКРЫТЬ ТРАКТИР И СМЕНУ", "end_day", RED, PAPER)
+    else:
+        _panel_heading("День закрыт. Посмотри отчёт и начни следующую смену.")
+        _card(Rect2(180, 160, 565, 185), "СЛЕДУЮЩИЙ ДЕНЬ")
+        _text_center("Смена завершена. Все итоги сохранены.", Rect2(200, 220, 525, 26), 14, INK)
+        _button(Rect2(320, 365, 290, 42), "ОТКРЫТЬ ТРАКТИР", "new_day", GREEN, INK)
+
+func _draw_diary_panel():
+    _panel_heading("Краткая летопись хозяйства и итоги последней смены.")
+    _card(Rect2(180, 155, 565, 200), "ДНЕВНИК ХОЗЯИНА")
+    _text("Текущий день: " + str(day), 204, 218, 14, INK)
+    _text("Гостей обслужено: " + str(guests_served), 204, 252, 12, INK)
+    _text("Гостей потеряно: " + str(guests_lost_today), 204, 281, 12, INK)
+    _text("Выручка: " + str(coins_earned) + " монет", 204, 310, 12, Color("#855536"))
+    _button(Rect2(590, 365, 170, 42), "ОТЧЁТ", "panel:stats", Color("#bd8147"), PAPER)
+
+func _draw_stats_panel():
+    _panel_heading("Выручка и расходы рассчитываются по реальным операциям смены.")
+    _card(Rect2(180, 150, 565, 250), "ОТЧЁТ ПО СМЕНЕ")
+    if is_tavern_open:
+        _text("ДЕНЬ " + str(day) + " • ТЕКУЩАЯ СМЕНА", 204, 190, 11, Color("#855536"))
+        _stat_line(204, 230, "Выручка", str(coins_earned) + " мон.")
+        _stat_line(204, 260, "Закупки и улучшения", str(expenses_today) + " мон.")
+        _stat_line(204, 290, "Гостей обслужено", str(guests_served))
+        _stat_line(204, 320, "Гостей потеряно", str(guests_lost_today))
+        return
