@@ -47,6 +47,7 @@ jobs:
           PROJECT_DIR="$(dirname "$(find .ci/project -name project.godot -print -quit)")"
           test -f "$PROJECT_DIR/project.godot"
           cp game/project.godot "$PROJECT_DIR/project.godot"
+          cp game/README_RU.txt "$PROJECT_DIR/README_RU.txt"
           cp game/scenes/main.tscn "$PROJECT_DIR/scenes/main.tscn"
           cp game/scripts/game_root.gd "$PROJECT_DIR/scripts/game_root.gd"
           cp game/scripts/game_state.gd "$PROJECT_DIR/scripts/game_state.gd"
