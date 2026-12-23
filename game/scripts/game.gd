@@ -1,21 +1,25 @@
 extends Node2D
 
 const TAVERN_BG = preload("res://assets/tavern_empty.png")
+const TAVERN_FOREGROUND = preload("res://assets/tavern_foreground.png")
 const NPC_ATLAS = preload("res://assets/tavern_characters.png")
-const TABLE_SEATS = [Vector2(240, 410), Vector2(480, 425), Vector2(690, 425)]
-const GUEST_ENTRY = Vector2(710, 312)
-const WAITER_STATION = Vector2(620, 310)
-const COOK_STATION = Vector2(830, 264)
-const MANAGER_STATION = Vector2(355, 302)
+
+# Visual seating anchors sit behind each table. Their navigation cells are
+# explicit exceptions so guests can reach the seat without crossing furniture.
+const TABLE_SEATS = [Vector2(250, 345), Vector2(500, 360), Vector2(760, 350)]
+const GUEST_ENTRY = Vector2(870, 450)
+const WAITER_STATION = Vector2(585, 440)
+const COOK_STATION = Vector2(770, 262)
+const MANAGER_STATION = Vector2(380, 425)
 const NAV_CELL_SIZE = 24
-const NAV_BOUNDS = Rect2(108, 292, 780, 164)
+const NAV_BOUNDS = Rect2(108, 264, 792, 210)
 const NAV_BLOCKERS = [
-    Rect2(350, 180, 290, 105), # bar counter
-    Rect2(425, 258, 190, 62),  # stools and standing area behind the bar
-    Rect2(660, 190, 210, 110), # kitchen work island
-    Rect2(100, 315, 250, 80),  # left dining table
-    Rect2(410, 340, 205, 78),  # middle dining table
-    Rect2(665, 355, 225, 65)   # right dining table
+    Rect2(250, 145, 335, 160), # bar counter and back bar access
+    Rect2(350, 265, 215, 55),  # bar stools
+    Rect2(650, 175, 240, 130), # kitchen work island
+    Rect2(110, 300, 245, 105), # left dining table
+    Rect2(400, 315, 225, 110), # middle dining table
+    Rect2(645, 305, 250, 105)  # right dining table
 ]
 const SAVE_PATH = "user://crossroads_inn_demo_v01.json"
 
@@ -96,7 +100,7 @@ var notice = "День открытия! Нажми на гостя, чтобы 
 var notice_time = 5.0
 var world_time = 0.0
 var autosave_time = 0.0
-var arrival_time = 7.0
+var arrival_time = 2.0
 
 # Fresh start: the tavern has not served its first guest yet.
 var day = 1
@@ -161,7 +165,7 @@ func _process(delta):
         arrival_time -= delta
         if arrival_time <= 0.0 and orders.size() < TABLE_SEATS.size() and _choose_free_seat() >= 0:
             _create_order()
-            arrival_time = randf_range(18.0, 25.0)
+            arrival_time = randf_range(6.0, 8.5)
 
         for order in orders:
             if str(order.get("status", "waiting")) in ["waiting", "waiting_food"]:
@@ -204,6 +208,9 @@ func _draw():
     draw_circle(Vector2(830, 182), 66, Color(1.0, 0.53, 0.16, light_alpha))
 
     _draw_world_actors()
+    # Table tops and front bench edges are a separate layer. Drawing them
+    # after NPCs makes seated guests read as being behind the furniture.
+    draw_texture_rect(TAVERN_FOREGROUND, Rect2(0, 0, 960, 540), false)
     _draw_header()
     _draw_side_navigation()
 
@@ -269,6 +276,7 @@ func _make_staff_actor(role, index):
         "sprite_row": sprite_row,
         "position": position,
         "home": position,
+        "facing": -1.0,
         "route": [],
         "route_index": 0,
         "target": position,
@@ -332,7 +340,7 @@ func _waiter_path_for_seat(seat_index):
 
 func _service_position_for_seat(seat_index):
     var seat = _table_position(seat_index)
-    return seat + Vector2(0.0, 18.0)
+    return seat + Vector2(20.0, 70.0)
 
 
 func _world_to_nav_cell(position: Vector2) -> Vector2i:
@@ -347,6 +355,13 @@ func _is_nav_cell_walkable(cell: Vector2i) -> bool:
     var center = _nav_cell_to_world(cell)
     if not NAV_BOUNDS.has_point(center):
         return false
+
+    # Seat cells are allowed endpoints inside the table footprint. They are
+    # not used as transit corridors because only the seat cell is exempted.
+    for seat in TABLE_SEATS:
+        if center.distance_to(seat) <= 17.0:
+            return true
+
     for blocker in NAV_BLOCKERS:
         if blocker.has_point(center):
             return false
@@ -469,7 +484,7 @@ func _spawn_guest_actor(order_id, guest_name, seat_index, already_seated = false
         "seat_index": int(seat_index),
         "path": path,
         "path_index": 0,
-        "speed": 48.0,
+        "speed": 66.0,
         "walking": not already_seated,
         "state": initial_state,
         "timer": 0.0,
@@ -545,6 +560,8 @@ func _move_actor(actor, target, delta):
     var speed = float(actor["speed"])
     var new_position = position.move_toward(target_position, speed * delta)
     actor["position"] = new_position
+    if absf(target_position.x - position.x) > 0.5:
+        actor["facing"] = signf(target_position.x - position.x)
     actor["walking"] = new_position.distance_to(target_position) > 1.5
     return not actor["walking"]
 
