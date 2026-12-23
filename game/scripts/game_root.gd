@@ -64,6 +64,7 @@ var world_clock: float = 0.0
 
 func _ready() -> void:
     state = get_node("/root/GameState")
+    cellar_batches = state.cellar_batches
     ui_font = ThemeDB.fallback_font
     foreground_texture = load(FOREGROUND_PATH) if ResourceLoader.exists(FOREGROUND_PATH) else null
     for location in WORLD_PATHS:
@@ -232,6 +233,8 @@ func _draw_people() -> void:
         _draw_actor(actor)
 
 func _draw_guest_actors() -> void:
+    if state.current_location != "tavern":
+        return
     var combined = []
     for actor in actor_list:
         combined.append(actor)
@@ -757,6 +760,7 @@ func _do_action(action: String) -> void:
             visitor_list.clear()
             actor_list.clear()
             _rebuild_staff()
+            _reset_mine_nodes()
             spawn_timer = 4.0
             open_panel = ""
         "close_day":
