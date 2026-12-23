@@ -23,7 +23,7 @@ const NAV_BLOCKERS = [
     Rect2(400, 315, 225, 110), # middle dining table
     Rect2(645, 305, 250, 105)  # right dining table
 ]
-const SAVE_PATH = "user://crossroads_inn_demo_v01.json"
+const SAVE_PATH = "user://crossroads_inn_demo_v02.json"
 
 const GOLD = Color("#e9ad55")
 const GOLD_LIGHT = Color("#ffe0a0")
@@ -440,9 +440,11 @@ func _path_points_are_walkable(path: Array) -> bool:
     return true
 
 func _begin_guest_exit(actor):
-    var path: Array = actor.get("path", []).duplicate()
-    path.reverse()
-    path.append(GUEST_ENTRY)
+    # Recalculate from the actor's current position. This also handles guests
+    # who leave while still walking to their table or during the sit-down motion.
+    var path: Array = _build_nav_path(actor["position"], GUEST_ENTRY)
+    if path.is_empty():
+        path = [GUEST_ENTRY]
     actor["path"] = path
     actor["path_index"] = 0
     actor["state"] = "leaving"
@@ -729,7 +731,7 @@ func _add_visitor_hitboxes():
 
 func _draw_guest_bubble(actor):
     var state = str(actor["state"])
-    if state not in ["waiting", "waiting_food", "waiting_delivery", "eating"]:
+    if not (state in ["waiting", "waiting_food", "waiting_delivery", "eating"]):
         return
 
     var position: Vector2 = actor["position"]
