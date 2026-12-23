@@ -1093,7 +1093,10 @@ func serve_order() -> bool:
     actor_list[server]["target"] = path[0]
     state.orders[oi]["status"] = "in_delivery"
     state.orders[oi]["delivered_item"] = dish_id
-    state.orders[oi]["reward"] = int(Content.RECIPES[dish_id]["price"]*float(state.cooking.get("quality",1.0)))
+    var base_reward = int(state.orders[oi].get("reward",int(Content.RECIPES[dish_id]["price"])+5))
+    if str(state.orders[oi].get("recipe",dish_id)) != dish_id:
+        base_reward = int(float(Content.RECIPES[dish_id]["price"])*0.5)
+    state.orders[oi]["reward"] = int(base_reward*float(state.cooking.get("quality",1.0)))
     visitor_list[guest_index]["state"] = "waiting_delivery"
     state.cooking = {"active":false,"recipe":"","progress":0.0,"quality":1.0,"ready":false}
     state.active_order_id = -1
