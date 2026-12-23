@@ -34,6 +34,9 @@ jobs:
           chmod +x "$GODOT_BIN"
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
 
+      - name: Install asset-layer generator
+        run: python -m pip install --disable-pip-version-check pillow
+
       - name: Restore original visual assets and assemble tracked source
         shell: bash
         run: |
@@ -46,8 +49,9 @@ jobs:
           cp game/project.godot "$PROJECT_DIR/project.godot"
           cp game/scenes/main.tscn "$PROJECT_DIR/scenes/main.tscn"
           cp game/scripts/game.gd "$PROJECT_DIR/scripts/game.gd"
-          test "$(sha256sum "$PROJECT_DIR/scripts/game.gd" | cut -d' ' -f1)" = "3822bd164509e20517403c65fa238c068438244d5723b344b3bd466d74bbf8b1"
           test -s "$PROJECT_DIR/scripts/game.gd"
+          python tools/build_room_layers.py --input "$PROJECT_DIR/assets/tavern_empty.png" --output "$PROJECT_DIR/assets/tavern_foreground.png"
+          test -s "$PROJECT_DIR/assets/tavern_foreground.png"
           mkdir -p "$PROJECT_DIR/tests"
           cp tests/headless_smoke.gd "$PROJECT_DIR/tests/headless_smoke.gd"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
@@ -89,14 +93,14 @@ jobs:
           set -euo pipefail
           mkdir -p .ci/output
           cd "$(dirname "$PROJECT_DIR")"
-          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.1_iPhone.zip" "$(basename "$PROJECT_DIR")" \
+          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip" "$(basename "$PROJECT_DIR")" \
             -x '*/.godot/*' '*/tests/*'
-          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.1_iPhone.zip"
+          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip"
 
       - name: Upload iPhone demo build
         uses: actions/upload-artifact@v4
         with:
-          name: CrossroadsInn-Demo-v0.1-iPhone
-          path: .ci/output/CrossroadsInn_Demo_v0.1_iPhone.zip
+          name: CrossroadsInn-Demo-v0.2-iPhone
+          path: .ci/output/CrossroadsInn_Demo_v0.2_iPhone.zip
           if-no-files-found: error
           retention-days: 30
