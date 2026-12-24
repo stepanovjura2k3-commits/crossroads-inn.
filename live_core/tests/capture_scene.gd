@@ -20,7 +20,7 @@ func _capture() -> void:
         printerr("LIVE_TAVERN_PREVIEW: could not read viewport")
         quit(1)
         return
-    var error := image.save("res://live_tavern_preview.png")
+    var error: Error = image.save("res://live_tavern_preview.png")
     if error != OK:
         printerr("LIVE_TAVERN_PREVIEW: could not save image: ", error)
         quit(1)
