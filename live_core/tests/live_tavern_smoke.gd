@@ -16,7 +16,10 @@ func _run() -> void:
     _check(game._find_free_seat() == 0, "the first guest seat is free")
     _check(ResourceLoader.exists("res://assets/furniture/bar.png"), "modular bar texture exists")
     _check(ResourceLoader.exists("res://assets/furniture/long_table.png"), "modular dining table texture exists")
+    _check(ResourceLoader.exists("res://assets/furniture/front_layers/long_table_front.png"), "separate table apron foreground layer exists")
     _check(ResourceLoader.exists("res://assets/flame_sheet.png"), "animated hearth flame is present")
+    _check(game.flame.animation == "fire", "fireplace uses its own animated sprite")
+    _check(game.cook_actor["sprite"].sprite_frames.has_animation("work"), "cook has a dedicated work animation")
 
     for seat in range(game.SEATS.size()):
         var path: Array = game._build_path(game.GUEST_ENTRY, game.SEATS[seat])
