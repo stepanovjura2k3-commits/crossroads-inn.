@@ -35,6 +35,7 @@ func _build_fire_effects() -> void:
     flame.animation = "fire"
     flame.position = Vector2(145, 254)
     flame.scale = Vector2(0.72, 0.72)
+    flame.z_index = 25
     flame.play("fire")
     world_layer.add_child(flame)
     fire_light = PointLight2D.new()
@@ -43,6 +44,7 @@ func _build_fire_effects() -> void:
     fire_light.color = Color("#ffad5c")
     fire_light.energy = 0.75
     fire_light.position = Vector2(145, 253)
+    fire_light.z_index = 24
     world_layer.add_child(fire_light)
 
 func _build_interface() -> void:
