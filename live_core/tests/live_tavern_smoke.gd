@@ -39,6 +39,8 @@ func _run() -> void:
     _check(str(game.guests[0]["state"]) == "waiting", "guest walks into the room and sits down")
 
     var order_id := int(game.guests[0]["order_id"])
+    game.orders[0]["recipe"] = "stew"
+    game.orders[0]["reward"] = 28
     game._select_guest_order(order_id)
     _check(game.active_order_id == order_id, "tapping a guest selects the correct order")
     _check(str(game.orders[0]["status"]) == "accepted", "guest order is accepted")
