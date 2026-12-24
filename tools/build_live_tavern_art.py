@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+import base64, hashlib, io, re
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFilter
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "assets_src"
+OUT = ROOT / "live_core" / "assets"
+EXPECTED_SHA = "3195fb788ce18afd67620ca2a07dd506050b6aee23b2a12ad9f167fff18c7125"
+CROPS = {
+    "long_table": (1, 42, 258, 245),
+    "round_table": (287, 36, 484, 241),
+    "bar": (526, 4, 767, 257),
+    "fireplace": (14, 253, 250, 510),
+    "shelf": (516, 258, 768, 503),
+    "prep_table": (270, 284, 500, 498),
+}
+
+def assemble_atlas():
+    parts = []
+    for i in range(1, 12):
+        path = SRC / f"furniture_atlas.webp.b64.part{i:02d}"
+        if not path.is_file():
+            raise SystemExit(f"Missing furniture atlas segment: {path}")
+        parts.append(re.sub(r"\\s+", "", path.read_text(encoding="ascii")))
+    raw = base64.b64decode("".join(parts), validate=True)
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != EXPECTED_SHA:
+        raise SystemExit(f"Furniture atlas checksum mismatch: {digest}")
+    atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
+    if atlas.size != (768, 512):
+        raise SystemExit(f"Unexpected atlas size: {atlas.size}")
+    return atlas
+
+def room_backdrop():
+    w, h = 960, 540
+    im = Image.new("RGB", (w, h), "#4a2d26")
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, w, 170), fill="#57362b")
+    for x in range(0, w, 118):
+        d.rectangle((x,18,x+5,160),fill="#38241f")
+        d.rectangle((x+8,24,x+108,151),fill="#65402f")
+        d.rectangle((x+13,30,x+103,145),fill="#704833")
+        for yy in (48,82,116):
+            d.line((x+17,yy,x+99,yy),fill="#7d5037",width=2)
+        d.line((x+13,35,x+13,143),fill="#986342",width=2)
+    d.rectangle((0,0,w,17),fill="#2c1e1b")
+    d.rectangle((0,151,w,171),fill="#39251f")
+    d.rectangle((0,157,w,163),fill="#9a6945")
+    for x in (245,455):
+        d.rectangle((x-3,37,x+111,143),fill="#2d201e",outline="#241a19",width=5)
+        d.rectangle((x+5,45,x+103,135),fill="#b87642")
+        d.rectangle((x+11,51,x+97,129),fill="#e2ad65")
+        d.rectangle((x+15,55,x+93,125),fill="#efc982")
+        d.line((x+54,53,x+54,127),fill="#6b4935",width=5)
+        d.line((x+13,90,x+95,90),fill="#6b4935",width=5)
+        d.rectangle((x-7,136,x+115,146),fill="#815338")
+    d.rectangle((704,34,900,118),fill="#2e201d",outline="#a9794f",width=4)
+    d.rectangle((711,41,893,111),fill="#815038",outline="#d3a66b",width=2)
+    d.rectangle((721,50,883,102),fill="#5b392c")
+    d.text((751,65),"CROSSROADS INN",fill="#efcd8d",stroke_width=1,stroke_fill="#503024")
+    d.rectangle((0,0,960,5),fill="#251a19")
+    d.rectangle((0,174,w,h),fill="#68442f")
+    palette=["#735039","#79563b","#68442f","#805a3b","#6e4932","#775138"]
+    for row,y in enumerate(range(176,h,36)):
+        d.rectangle((0,y,w,min(h,y+34)),fill=palette[row%len(palette)])
+        offset=0 if row%2==0 else 76
+        for x in range(-offset,w,154):
+            d.line((x,y+2,x,min(h,y+31)),fill="#4c3227",width=2)
+            d.line((x+4,y+3,x+4,min(h,y+30)),fill="#9a6d48",width=1)
+            for k in (21,65,103):
+                xx=x+k
+                if 4<=xx<w-4:
+                    d.point((xx,y+8),fill="#b08052")
+                    d.point((xx+2,y+10),fill="#3e2a24")
+        for x in range((row*23)%70,w,95):
+            d.line((x,y+16,x+30,y+15),fill="#8b6040",width=1)
+            d.line((x+44,y+25,x+68,y+24),fill="#54372a",width=1)
+        d.line((0,y+34,w,y+34),fill="#422c24",width=2)
+    rug=[(226,290),(655,290),(805,450),(650,521),(254,521),(111,421)]
+    d.polygon(rug,fill="#783f38",outline="#382522",width=5)
+    d.line(rug+[rug[0]],fill="#c18a55",width=6)
+    d.line([(245,307),(645,307),(780,447),(640,503),(267,503),(137,419),(245,307)],fill="#d2a266",width=3)
+    d.line([(261,322),(632,322),(755,445),(628,487),(278,487),(163,418),(261,322)],fill="#4b3130",width=3)
+    for x in range(286,704,28):
+        d.line((x,350,x+10,365),fill="#bd8651",width=2)
+        d.line((x,465,x+10,450),fill="#bd8651",width=2)
+    for y in range(355,472,24):
+        d.rectangle((466,y,476,y+10),fill="#d1a063")
+        d.rectangle((450,y+8,460,y+18),fill="#d1a063")
+    d.rectangle((8,172,92,322),fill="#30201d",outline="#211817",width=6)
+    d.rectangle((16,180,84,314),fill="#7b4d34",outline="#ac7549",width=3)
+    d.rectangle((24,188,76,306),fill="#3b2923")
+    d.rectangle((44,188,49,306),fill="#986546")
+    d.ellipse((63,241,69,247),fill="#e6bd77")
+    d.rectangle((18,317,94,327),fill="#36231d")
+    d.rectangle((26,329,104,337),fill="#775039")
+    d.rectangle((36,339,114,347),fill="#69432f")
+    d.rectangle((46,349,124,357),fill="#57392b")
+    for x,y in ((165,92),(660,92),(925,96)):
+        d.rectangle((x-4,y,x+4,y+20),fill="#3c2822")
+        d.rectangle((x-9,y-10,x+9,y+3),fill="#70462e",outline="#c38a50",width=2)
+        d.rectangle((x-4,y-7,x+4,y),fill="#ffc96f")
+        d.point((x,y-4),fill="#fff0b4")
+    glow=Image.new("RGBA",(w,h),(0,0,0,0))
+    ImageDraw.Draw(glow).ellipse((35,205,275,430),fill=(235,112,40,35))
+    glow=glow.filter(ImageFilter.GaussianBlur(38))
+    return Image.alpha_composite(im.convert("RGBA"),glow)
+
+def light_texture():
+    size=128
+    img=Image.new("RGBA",(size,size),(0,0,0,0))
+    px=img.load(); c=(size-1)/2
+    for y in range(size):
+        for x in range(size):
+            r=((x-c)**2+(y-c)**2)**0.5/(size*0.5)
+            px[x,y]=(255,164,74,int(130*max(0.0,1.0-r)**2.4))
+    return img
+
+def flame_sheet():
+    cell=48; sheet=Image.new("RGBA",(cell*4,cell),(0,0,0,0)); d=ImageDraw.Draw(sheet)
+    frames=[[(22,43),(16,30),(19,20),(24,7),(29,22),(32,34)],[(22,43),(14,32),(19,18),(25,4),(32,21),(33,36)],[(22,43),(17,29),(14,19),(22,8),(28,17),(35,32)],[(22,43),(14,33),(20,21),(26,6),(31,24),(33,36)]]
+    for i,pts in enumerate(frames):
+        xo=i*cell
+        d.polygon([(x+xo,y) for x,y in pts],fill="#e45f27")
+        d.polygon([(xo+21,39),(xo+18,28),(xo+24,15),(xo+29,29),(xo+26,39)],fill="#ffb543")
+        d.polygon([(xo+22,38),(xo+22,29),(xo+25,23),(xo+27,38)],fill="#fff0b1")
+    return sheet
+
+def main():
+    OUT.mkdir(parents=True,exist_ok=True)
+    atlas=assemble_atlas()
+    fd=OUT/"furniture"; fd.mkdir(parents=True,exist_ok=True)
+    for name,box in CROPS.items():
+        atlas.crop(box).save(fd/f"{name}.png",optimize=True)
+    room_backdrop().save(OUT/"room_backdrop.png",optimize=True)
+    light_texture().save(OUT/"warm_light.png",optimize=True)
+    flame_sheet().save(OUT/"flame_sheet.png",optimize=True)
+    print("LIVE_TAVERN_ART: PASS")
+
+if __name__=="__main__":
+    main()
