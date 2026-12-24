@@ -1,0 +1,76 @@
+name: Package Crossroads Inn Live Tavern 0.4
+
+on:
+  push:
+    branches:
+      - "demo/rebuild-live-tavern-v0.4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout selected version
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install art pipeline
+        run: python -m pip install --disable-pip-version-check pillow
+
+      - name: Restore character sprites from the validated source package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .ci/original
+          git show 4e4aae0f1cfa58749141446584f2755697f7a282:CrossroadsInn_OpeningEdition_Animated_Stage2_iPhone.zip > .ci/Stage2.zip
+          unzip -q .ci/Stage2.zip -d .ci/original
+          ORIGINAL_PROJECT="$(dirname "$(find .ci/original -name project.godot -print -quit)")"
+          test -s "$ORIGINAL_PROJECT/assets/tavern_characters.png"
+          mkdir -p live_core/assets
+          cp "$ORIGINAL_PROJECT/assets/tavern_characters.png" live_core/assets/npc_atlas.png
+
+      - name: Build scripts and furniture assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p live_core/scripts
+          cat live_core/scripts/live_tavern.gd.part01 \
+              live_core/scripts/live_tavern.gd.part02 \
+              live_core/scripts/live_tavern.gd.part03 \
+              live_core/scripts/live_tavern.gd.part04 \
+              > live_core/scripts/live_tavern.gd
+          python -m py_compile tools/build_live_tavern_art.py
+          python tools/build_live_tavern_art.py
+          test -s live_core/assets/room_backdrop.png
+          test -s live_core/assets/npc_atlas.png
+          test -s live_core/assets/furniture/bar.png
+          test -s live_core/assets/furniture/fireplace.png
+          test -s live_core/assets/furniture/long_table.png
+          test -s live_core/assets/furniture/round_table.png
+
+      - name: Prepare Xogot project archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .ci/output/CrossroadsInn_LiveTavern_v0.4
+          cp -a live_core/. .ci/output/CrossroadsInn_LiveTavern_v0.4/
+          rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.4/.godot
+          rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.4/tests
+          find .ci/output/CrossroadsInn_LiveTavern_v0.4 -name '*.part*' -delete
+          cd .ci/output
+          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip" CrossroadsInn_LiveTavern_v0.4
+          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip"
+          unzip -t "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip"
+
+      - name: Upload Xogot project ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: CrossroadsInn-LiveTavern-v0.4-iPhone
+          path: .ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip
+          if-no-files-found: error
+          retention-days: 30
