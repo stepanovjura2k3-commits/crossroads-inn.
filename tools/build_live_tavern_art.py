@@ -121,6 +121,30 @@ def room_backdrop():
     glow=glow.filter(ImageFilter.GaussianBlur(38))
     return Image.alpha_composite(im.convert("RGBA"),glow)
 
+def create_foreground_layers():
+    folder = OUT / "furniture"
+    for name, polygons in {
+        "long_table": [
+            [(28,82),(145,146),(145,167),(28,103)],
+            [(145,146),(258,82),(258,103),(145,167)]
+        ],
+        "round_table": [
+            [(30,77),(110,111),(190,77),(110,126)]
+        ]
+    }.items():
+        source = Image.open(folder / f"{name}.png").convert("RGBA")
+        mask = Image.new("L", source.size, 0)
+        draw = ImageDraw.Draw(mask)
+        for polygon in polygons:
+            draw.polygon(polygon, fill=255)
+        alpha = source.getchannel("A")
+        from PIL import ImageChops
+        mask = ImageChops.multiply(mask, alpha)
+        source.putalpha(mask)
+        front_dir = folder / "front_layers"
+        front_dir.mkdir(parents=True, exist_ok=True)
+        source.save(front_dir / f"{name}_front.png", optimize=True)
+
 def light_texture():
     size=128
     img=Image.new("RGBA",(size,size),(0,0,0,0))
@@ -153,6 +177,7 @@ def main():
         from live_tavern_fallback import build_fallback
         build_fallback(OUT)
         print("FURNITURE_SOURCE: procedural detailed pixel art")
+    create_foreground_layers()
     room_backdrop().save(OUT/"room_backdrop.png",optimize=True)
     light_texture().save(OUT/"warm_light.png",optimize=True)
     flame_sheet().save(OUT/"flame_sheet.png",optimize=True)
