@@ -85,9 +85,9 @@ func _spawn_guest() -> void:
     var seat := _find_free_seat()
     if seat < 0:
         return
-    var guest_name := GUEST_NAMES[randi() % GUEST_NAMES.size()]
+    var guest_name: String = GUEST_NAMES[randi() % GUEST_NAMES.size()]
     var recipes := ["stew", "soup", "bread"]
-    var recipe := recipes[randi() % recipes.size()]
+    var recipe: String = recipes[randi() % recipes.size()]
     var guest_id := guest_serial
     guest_serial += 1
     var order := {"id":guest_id,"guest":guest_name,"seat":seat,"recipe":recipe,"reward":int(RECIPES[recipe]["price"]),"status":"waiting","patience":120.0}
