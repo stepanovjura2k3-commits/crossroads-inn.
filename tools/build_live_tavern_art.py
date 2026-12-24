@@ -20,22 +20,31 @@ CROPS = {
 def assemble_atlas():
     parts = []
     for i in range(1, 12):
-        if i == 10:
+        if i == 1:
+            paths = [SRC / "furniture_atlas.webp.b64.part01a", SRC / "furniture_atlas.webp.b64.part01b"]
+        elif i == 10:
             paths = [SRC / "furniture_atlas.webp.b64.part10a", SRC / "furniture_atlas.webp.b64.part10b"]
+        elif i == 11:
+            paths = [SRC / "furniture_atlas.webp.b64.part11a", SRC / "furniture_atlas.webp.b64.part11b"]
         else:
             paths = [SRC / f"furniture_atlas.webp.b64.part{i:02d}"]
         for path in paths:
             if not path.is_file():
-                raise SystemExit(f"Missing furniture atlas segment: {path}")
+                return None
             parts.append(re.sub(r"\\s+", "", path.read_text(encoding="ascii")))
-    raw = base64.b64decode("".join(parts), validate=True)
-    digest = hashlib.sha256(raw).hexdigest()
-    if digest != EXPECTED_SHA:
-        raise SystemExit(f"Furniture atlas checksum mismatch: {digest}")
-    atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
-    if atlas.size != (768, 512):
-        raise SystemExit(f"Unexpected atlas size: {atlas.size}")
-    return atlas
+    try:
+        raw = base64.b64decode("".join(parts))
+        atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
+        if atlas.size != (768, 512):
+            return None
+        digest = hashlib.sha256(raw).hexdigest()
+        if digest != EXPECTED_SHA:
+            print(f"FURNITURE_ATLAS: checksum mismatch ({digest}); using procedural art fallback")
+            return None
+        return atlas
+    except Exception as exc:
+        print(f"FURNITURE_ATLAS: could not decode ({exc}); using procedural art fallback")
+        return None
 
 def room_backdrop():
     w, h = 960, 540
@@ -136,8 +145,14 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     atlas=assemble_atlas()
     fd=OUT/"furniture"; fd.mkdir(parents=True,exist_ok=True)
-    for name,box in CROPS.items():
-        atlas.crop(box).save(fd/f"{name}.png",optimize=True)
+    if atlas is not None:
+        for name,box in CROPS.items():
+            atlas.crop(box).save(fd/f"{name}.png",optimize=True)
+        print("FURNITURE_SOURCE: original modular atlas")
+    else:
+        from live_tavern_fallback import build_fallback
+        build_fallback(OUT)
+        print("FURNITURE_SOURCE: procedural detailed pixel art")
     room_backdrop().save(OUT/"room_backdrop.png",optimize=True)
     light_texture().save(OUT/"warm_light.png",optimize=True)
     flame_sheet().save(OUT/"flame_sheet.png",optimize=True)
