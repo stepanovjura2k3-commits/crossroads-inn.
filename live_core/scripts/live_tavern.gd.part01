@@ -212,6 +212,29 @@ func _create_actor(role: String, row: int, actor_name: String, position: Vector2
     animated.scale = Vector2(0.60, 0.60)
     animated.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     node.add_child(animated)
+    var tray_visual: Polygon2D = null
+    if role == "waiter":
+        tray_visual = Polygon2D.new()
+        tray_visual.name = "ServingTray"
+        tray_visual.polygon = PackedVector2Array([
+            Vector2(4, -31), Vector2(20, -25), Vector2(4, -18), Vector2(-12, -25)
+        ])
+        tray_visual.color = Color("#a87548")
+        tray_visual.z_index = 5
+        tray_visual.visible = false
+        node.add_child(tray_visual)
+        var plate := Polygon2D.new()
+        plate.polygon = PackedVector2Array([
+            Vector2(4, -33), Vector2(16, -25), Vector2(4, -21), Vector2(-8, -25)
+        ])
+        plate.color = Color("#f0dfbb")
+        tray_visual.add_child(plate)
+        var dish := Polygon2D.new()
+        dish.polygon = PackedVector2Array([
+            Vector2(4, -30), Vector2(10, -25), Vector2(4, -23), Vector2(-2, -25)
+        ])
+        dish.color = Color("#bd8147")
+        tray_visual.add_child(dish)
     var label := Label.new()
     label.text = actor_name
     label.position = Vector2(-48, -83)
@@ -224,7 +247,7 @@ func _create_actor(role: String, row: int, actor_name: String, position: Vector2
     label.add_theme_constant_override("shadow_offset_y", 1)
     node.add_child(label)
     world_layer.add_child(node)
-    return {"node":node,"sprite":animated,"label":label,"role":role,"name":actor_name,"state":"idle","mode":"idle","path":[],"path_index":0,"speed":92.0,"timer":0.0,"order_id":-1,"seat":-1,"tint":tint_value,"bubble":""}
+    return {"node":node,"sprite":animated,"label":label,"role":role,"name":actor_name,"state":"idle","mode":"idle","path":[],"path_index":0,"speed":92.0,"timer":0.0,"order_id":-1,"seat":-1,"tint":tint_value,"bubble":"","tray":tray_visual}
 
 func _get_frames(row: int) -> SpriteFrames:
     if sprite_frames_cache.has(row):
