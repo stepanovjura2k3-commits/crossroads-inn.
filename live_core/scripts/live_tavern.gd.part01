@@ -1,0 +1,220 @@
+extends Node2D
+
+const ROOM_PATH = "res://assets/room_backdrop.png"
+const NPC_ATLAS_PATH = "res://assets/npc_atlas.png"
+const FIRE_PATH = "res://assets/flame_sheet.png"
+const LIGHT_PATH = "res://assets/warm_light.png"
+const GRID_CELL = 20
+const SEATS = [Vector2(300, 420), Vector2(420, 420), Vector2(640, 438)]
+const GUEST_ENTRY = Vector2(112, 438)
+const EXIT_POINT = Vector2(74, 438)
+const WAITER_HOME = Vector2(510, 458)
+const COOK_HOME = Vector2(875, 428)
+const MANAGER_HOME = Vector2(518, 218)
+const SERVICE_POINTS = [Vector2(270, 458), Vector2(457, 458), Vector2(722, 458)]
+const RECIPES = {
+    "stew": {"name":"Походное рагу", "time":6.0, "price":28, "items":{"meat":1,"potato":1,"carrot":1}},
+    "soup": {"name":"Грибной суп", "time":5.0, "price":22, "items":{"mushroom":2,"carrot":1}},
+    "bread": {"name":"Свежий хлеб", "time":4.0, "price":16, "items":{"flour":2}},
+    "roast": {"name":"Жаркое трактирщика", "time":8.0, "price":36, "items":{"meat":2,"potato":1,"herb":1}}
+}
+const GUEST_NAMES = ["Эдрик", "Мира", "Бран", "Лисса", "Торен", "Элла", "Роуэн", "Нора"]
+const OBSTACLES = [
+    Rect2(0, 0, 960, 165),
+    Rect2(8, 166, 100, 160),
+    Rect2(8, 95, 205, 200),
+    Rect2(520, 70, 180, 195),
+    Rect2(690, 45, 255, 225),
+    Rect2(215, 260, 275, 145),
+    Rect2(545, 288, 200, 135),
+    Rect2(700, 290, 225, 125)
+]
+
+var npc_atlas: Texture2D
+var world_layer: Node2D
+var astar: AStarGrid2D
+var actors: Array = []
+var guests: Array = []
+var orders: Array = []
+var furniture_hitboxes: Array = []
+var sprite_frames_cache: Dictionary = {}
+var inventory: Dictionary = {"meat":8,"potato":12,"carrot":12,"mushroom":8,"flour":10,"berries":7,"herb":6,"water":8}
+var money: int = 420
+var day: int = 1
+var minutes: float = 8.0 * 60.0
+var world_clock: float = 0.0
+var spawn_timer: float = 3.0
+var guest_serial: int = 1
+var active_order_id: int = -1
+var cooking: bool = false
+var cooking_ready: bool = false
+var cooking_elapsed: float = 0.0
+var cooking_recipe: String = ""
+var tavern_open: bool = false
+var notice_text: String = "Добро пожаловать в трактир «Перекрёсток»."
+var notice_timer: float = 4.0
+var ui: CanvasLayer
+var date_label: Label
+var money_label: Label
+var notice_label: Label
+var door_button: Button
+var kitchen_panel: Panel
+var kitchen_title: Label
+var kitchen_info: Label
+var cook_button: Button
+var serve_button: Button
+var orders_panel: Panel
+var inventory_panel: Panel
+var inventory_label: Label
+var waiter_actor: Dictionary = {}
+var cook_actor: Dictionary = {}
+var manager_actor: Dictionary = {}
+var flame: AnimatedSprite2D
+var fire_light: PointLight2D
+
+func _ready() -> void:
+    randomize()
+    npc_atlas = load(NPC_ATLAS_PATH)
+    _build_room()
+    _build_navigation()
+    _build_staff()
+    _build_fire_effects()
+    _build_interface()
+    set_process(true)
+    set_process_input(true)
+    _say("Добро пожаловать! Открой двери — первые гости уже в пути.")
+
+func _process(delta: float) -> void:
+    world_clock += delta
+    minutes += delta * 1.0
+    if minutes >= 24.0 * 60.0:
+        minutes = 8.0 * 60.0
+        day += 1
+        _say("Начался новый день. Трактир ждёт гостей.")
+    if notice_timer > 0.0:
+        notice_timer = maxf(0.0, notice_timer - delta)
+    if tavern_open:
+        spawn_timer -= delta
+        if spawn_timer <= 0.0 and guests.size() < SEATS.size():
+            _spawn_guest()
+            spawn_timer = randf_range(8.0, 12.0)
+    _process_cooking(delta)
+    _process_guests(delta)
+    _process_waiter(delta)
+    if fire_light != null:
+        fire_light.energy = 0.72 + sin(world_clock * 5.2) * 0.08 + sin(world_clock * 8.1) * 0.04
+    _refresh_interface()
+
+func _build_room() -> void:
+    var background := Sprite2D.new()
+    background.texture = load(ROOM_PATH)
+    background.position = Vector2(480, 270)
+    background.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    add_child(background)
+
+    world_layer = Node2D.new()
+    world_layer.name = "LivingRoomObjects"
+    world_layer.y_sort_enabled = true
+    add_child(world_layer)
+
+    _place_furniture("fireplace", Vector2(138, 287), 0.88, Vector2(190, 64), Rect2(16, 120, 195, 175))
+    _place_furniture("shelf", Vector2(612, 267), 0.70, Vector2(166, 58), Rect2(520, 95, 184, 170))
+    _place_furniture("bar", Vector2(820, 274), 0.79, Vector2(220, 68), Rect2(690, 50, 255, 225))
+    _place_furniture("prep_table", Vector2(817, 416), 0.82, Vector2(174, 56), Rect2(704, 294, 225, 125))
+    _place_furniture("long_table", Vector2(352, 416), 0.92, Vector2(235, 78), Rect2(215, 262, 278, 145))
+    _place_furniture("round_table", Vector2(646, 432), 0.82, Vector2(166, 64), Rect2(548, 290, 196, 137))
+
+    _add_hitbox(Rect2(710, 300, 220, 120), "kitchen")
+    _add_hitbox(Rect2(88, 285, 116, 86), "hearth")
+    _add_hitbox(Rect2(710, 60, 230, 210), "bar")
+
+func _place_furniture(id: String, foot: Vector2, scale_value: float, collider_size: Vector2, blocker: Rect2) -> void:
+    var texture: Texture2D = load("res://assets/furniture/" + id + ".png")
+    if texture == null:
+        push_error("Furniture texture missing: " + id)
+        return
+    var body := StaticBody2D.new()
+    body.name = id.capitalize()
+    body.position = foot
+    body.collision_layer = 1
+    body.collision_mask = 0
+    var sprite := Sprite2D.new()
+    sprite.texture = texture
+    sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    sprite.scale = Vector2.ONE * scale_value
+    sprite.position = Vector2(0, -float(texture.get_height()) * scale_value * 0.5)
+    body.add_child(sprite)
+    var collision := CollisionShape2D.new()
+    var shape := RectangleShape2D.new()
+    shape.size = collider_size
+    collision.shape = shape
+    collision.position = Vector2(0, -collider_size.y * 0.5)
+    body.add_child(collision)
+    world_layer.add_child(body)
+
+func _build_navigation() -> void:
+    astar = AStarGrid2D.new()
+    astar.region = Rect2i(0, 0, 48, 27)
+    astar.cell_size = Vector2(GRID_CELL, GRID_CELL)
+    astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+    astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+    astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+    astar.update()
+    for y in range(27):
+        for x in range(48):
+            var center := Vector2(x * GRID_CELL + GRID_CELL * 0.5, y * GRID_CELL + GRID_CELL * 0.5)
+            for obstacle in OBSTACLES:
+                if obstacle.has_point(center):
+                    astar.set_point_solid(Vector2i(x, y), true)
+                    break
+
+func _build_staff() -> void:
+    manager_actor = _create_actor("manager", 3, "Управляющая", MANAGER_HOME, 0.0)
+    cook_actor = _create_actor("cook", 2, "Повар", COOK_HOME, 0.0)
+    waiter_actor = _create_actor("waiter", 1, "Официант", WAITER_HOME, 0.0)
+    manager_actor["mode"] = "idle"
+    cook_actor["mode"] = "working"
+    waiter_actor["mode"] = "idle"
+    actors.append(manager_actor)
+    actors.append(cook_actor)
+    actors.append(waiter_actor)
+    _set_actor_animation(manager_actor, "idle")
+    _set_actor_animation(cook_actor, "work")
+    _set_actor_animation(waiter_actor, "idle")
+
+func _create_actor(role: String, row: int, actor_name: String, position: Vector2, tint_value: float) -> Dictionary:
+    var node := Node2D.new()
+    node.name = role + "Actor"
+    node.position = position
+    var animated := AnimatedSprite2D.new()
+    animated.sprite_frames = _get_frames(row)
+    animated.position = Vector2(0, -34)
+    animated.scale = Vector2(0.60, 0.60)
+    animated.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    node.add_child(animated)
+    var label := Label.new()
+    label.text = actor_name
+    label.position = Vector2(-48, -83)
+    label.size = Vector2(96, 18)
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_font_size_override("font_size", 9)
+    label.add_theme_color_override("font_color", Color("#f6e5c4"))
+    label.add_theme_color_override("font_shadow_color", Color("#241715"))
+    label.add_theme_constant_override("shadow_offset_x", 1)
+    label.add_theme_constant_override("shadow_offset_y", 1)
+    node.add_child(label)
+    world_layer.add_child(node)
+    return {"node":node,"sprite":animated,"label":label,"role":role,"name":actor_name,"state":"idle","mode":"idle","path":[],"path_index":0,"speed":92.0,"timer":0.0,"order_id":-1,"seat":-1,"tint":tint_value,"bubble":""}
+
+func _get_frames(row: int) -> SpriteFrames:
+    if sprite_frames_cache.has(row):
+        return sprite_frames_cache[row]
+    var frames := SpriteFrames.new()
+    if frames.has_animation("default"):
+        frames.remove_animation("default")
+    frames.add_animation("idle")
+    frames.add_animation("walk")
+    frames.add_animation("work")
+    frames.set_animation_speed("idle", 2.0)
+    frames.set_animation_speed("walk", 8.0)
+    frames.set_animation_speed("work", 4.0)
