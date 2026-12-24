@@ -48,7 +48,7 @@ func _run() -> void:
     _check(game.active_order_id == order_id, "tapping a guest selects the correct order")
     _check(str(game.orders[0]["status"]) == "accepted", "guest order is accepted")
 
-    var money_before := game.money
+    var money_before: int = game.money
     _check(game.inventory.has("meat") and game.inventory.has("potato") and game.inventory.has("carrot"), "initial cooking supplies exist")
     game._start_cooking()
     _check(game.cooking, "cook starts the recipe countdown")
