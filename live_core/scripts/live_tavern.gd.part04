@@ -16,6 +16,8 @@ func _serve_order() -> void:
         return
     waiter_actor["mode"] = "deliver"
     waiter_actor["order_id"] = active_order_id
+    if waiter_actor.get("tray") != null:
+        waiter_actor["tray"].visible = true
     waiter_actor["path"] = path
     waiter_actor["path_index"] = 0
     waiter_actor["node"].position = WAITER_HOME
@@ -59,6 +61,8 @@ func _process_waiter(delta: float) -> void:
                 waiter_actor["mode"] = "idle"
                 waiter_actor["order_id"] = -1
                 waiter_actor["path"] = []
+                if waiter_actor.get("tray") != null:
+                    waiter_actor["tray"].visible = false
                 _set_actor_animation(waiter_actor, "idle")
     elif mode == "serving":
         waiter_actor["timer"] = float(waiter_actor["timer"]) - delta
