@@ -32,6 +32,7 @@ const OBSTACLES = [
 
 var npc_atlas: Texture2D
 var world_layer: Node2D
+var foreground_layer: Node2D
 var astar: AStarGrid2D
 var actors: Array = []
 var guests: Array = []
@@ -117,6 +118,11 @@ func _build_room() -> void:
     world_layer.y_sort_enabled = true
     add_child(world_layer)
 
+    foreground_layer = Node2D.new()
+    foreground_layer.name = "FurnitureForeground"
+    foreground_layer.z_index = 20
+    add_child(foreground_layer)
+
     _place_furniture("fireplace", Vector2(138, 287), 0.88, Vector2(190, 64), Rect2(16, 120, 195, 175))
     _place_furniture("shelf", Vector2(612, 267), 0.70, Vector2(166, 58), Rect2(520, 95, 184, 170))
     _place_furniture("bar", Vector2(820, 274), 0.79, Vector2(220, 68), Rect2(690, 50, 255, 225))
@@ -151,6 +157,20 @@ func _place_furniture(id: String, foot: Vector2, scale_value: float, collider_si
     collision.position = Vector2(0, -collider_size.y * 0.5)
     body.add_child(collision)
     world_layer.add_child(body)
+
+    if id == "long_table" or id == "round_table":
+        var front_path = "res://assets/furniture/front_layers/" + id + "_front.png"
+        if ResourceLoader.exists(front_path):
+            var front_sprite := Sprite2D.new()
+            front_sprite.texture = load(front_path)
+            front_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+            front_sprite.scale = Vector2.ONE * scale_value
+            front_sprite.position = Vector2(0, -float(front_sprite.texture.get_height()) * scale_value * 0.5)
+            var front_anchor := Node2D.new()
+            front_anchor.position = foot
+            front_anchor.z_index = 20
+            front_anchor.add_child(front_sprite)
+            foreground_layer.add_child(front_anchor)
 
 func _build_navigation() -> void:
     astar = AStarGrid2D.new()
