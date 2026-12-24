@@ -145,6 +145,109 @@ def create_foreground_layers():
         front_dir.mkdir(parents=True, exist_ok=True)
         source.save(front_dir / f"{name}_front.png", optimize=True)
 
+def build_fallback_furniture(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    ink="#241817"; dark="#3c2620"; wood="#60402c"; wood2="#825638"
+    wood3="#a87548"; gold="#dfb578"; stone="#8c887c"; stone2="#b6a58b"
+    def save(name, size, draw_fn):
+        im=Image.new("RGBA",size,(0,0,0,0)); d=ImageDraw.Draw(im)
+        draw_fn(d); im.save(folder/f"{name}.png",optimize=True)
+    def poly(d, pts, fill, outline=ink, width=3):
+        d.polygon(pts,fill=fill)
+        if outline: d.line(pts+[pts[0]],fill=outline,width=width)
+    def table(d):
+        d.ellipse((18,166,260,211),fill=(0,0,0,55))
+        poly(d,[(69,111),(94,123),(94,195),(68,181)],dark)
+        poly(d,[(205,109),(231,94),(231,167),(205,181)],wood)
+        poly(d,[(22,82),(139,20),(262,83),(145,148)],wood2)
+        poly(d,[(22,82),(145,148),(145,170),(22,104)],wood)
+        poly(d,[(145,148),(262,83),(262,105),(145,170)],dark)
+        poly(d,[(35,80),(139,31),(249,83),(145,136)],wood3)
+        for k in range(1,7):
+            t=k/7
+            d.line((35+(145-35)*t,80+(136-80)*t,139+(249-139)*t,31+(83-31)*t),fill=gold,width=2)
+        d.line((32,111,143,170),fill="#d7a56c",width=3)
+        d.line((147,170,253,111),fill="#d7a56c",width=3)
+        for x,y in [(86,76),(140,51),(194,78)]:
+            d.ellipse((x-5,y-5,x+5,y+5),fill="#6b422d",outline=ink)
+    def round_table(d):
+        d.ellipse((23,145,204,187),fill=(0,0,0,55))
+        poly(d,[(99,83),(122,83),(139,161),(113,166)],dark)
+        d.ellipse((28,27,198,130),fill=dark,outline=ink,width=4)
+        d.ellipse((34,23,192,119),fill=wood2,outline=gold,width=3)
+        d.ellipse((44,31,182,108),fill=wood3,outline=wood,width=3)
+        d.ellipse((62,38,164,101),outline=gold,width=2)
+        d.ellipse((92,53,133,86),fill=wood2,outline=dark,width=3)
+        d.ellipse((103,60,123,78),fill="#dfb578",outline=ink,width=2)
+        for x,y in [(48,50),(168,50),(110,105)]:
+            d.ellipse((x-3,y-3,x+3,y+3),fill=gold)
+    def bar_draw(d):
+        d.rectangle((24,23,248,190),fill=dark,outline=ink,width=4)
+        d.rectangle((34,34,238,180),fill=wood,outline=gold,width=3)
+        for y in (90,143):
+            d.rectangle((39,y,234,y+8),fill=wood3,outline=ink,width=2)
+            d.line((42,y+2,231,y+2),fill=gold,width=2)
+        colors=["#77946c","#a65345","#587f9a","#c19a52","#8d6a86"]
+        for row,y in enumerate((47,101,154)):
+            for i,x in enumerate(range(51,225,29)):
+                col=colors[(row+i)%len(colors)]
+                d.rectangle((x-5,y+8,x+5,y+26),fill=col,outline=ink,width=1)
+                d.rectangle((x-2,y+1,x+2,y+9),fill=col,outline=ink,width=1)
+                d.rectangle((x-3,y-2,x+3,y+2),fill=gold)
+        poly(d,[(8,185),(135,124),(264,184),(136,242)],wood3)
+        poly(d,[(8,185),(136,242),(136,260),(8,202)],wood2)
+        poly(d,[(136,242),(264,184),(264,202),(136,260)],dark)
+        poly(d,[(20,181),(136,133),(252,181),(136,229)],"#bd8953",ink,3)
+        d.rectangle((119,169,154,188),fill=dark,outline=gold,width=2)
+        d.rectangle((125,174,148,182),fill="#f0d7a3")
+    def fireplace_draw(d):
+        d.rectangle((16,18,240,240),fill=stone,outline=ink,width=4)
+        for y in range(28,224,28):
+            off=0 if (y//28)%2 else 16
+            for x in range(25+off,230,43):
+                d.rectangle((x,y,x+35,y+21),fill=stone2,outline=dark,width=1)
+                d.line((x+4,y+4,x+21,y+4),fill="#d0bea0",width=1)
+        d.rectangle((49,74,207,221),fill=dark,outline=ink,width=5)
+        d.arc((49,39,207,178),180,360,fill="#c9b99d",width=10)
+        d.rectangle((55,132,201,220),fill="#282226")
+        d.line((75,210,182,194),fill=wood,width=9)
+        d.line((79,196,175,215),fill=wood3,width=7)
+        poly(d,[(82,210),(77,168),(100,137),(119,178),(137,111),(167,164),(184,210)],"#e85e28",None)
+        poly(d,[(102,211),(99,178),(120,153),(136,188),(152,151),(171,210)],"#ffad43",None)
+        poly(d,[(127,211),(123,183),(138,163),(152,190),(149,211)],"#fff0a0",None)
+        d.rectangle((10,232,246,254),fill=wood2,outline=ink,width=3)
+    def shelf_draw(d):
+        d.rectangle((19,15,250,242),fill=wood,outline=ink,width=4)
+        colors=["#6b8d73","#a45c4c","#617d98","#c19a52"]
+        for y in (28,97,166,229):
+            d.rectangle((22,y,247,y+9),fill=wood3,outline=ink,width=2)
+        for row,y in enumerate((38,107,176)):
+            for i,x in enumerate(range(39,229,36)):
+                col=colors[(row+i)%4]
+                d.rectangle((x-5,y+10,x+5,y+34),fill=col,outline=ink,width=1)
+                d.rectangle((x-2,y+3,x+2,y+11),fill=col,outline=ink,width=1)
+                d.rectangle((x-3,y,x+3,y+3),fill=gold)
+            d.line((30,y+58,238,y+58),fill=gold,width=2)
+        d.rectangle((10,241,258,254),fill=wood2,outline=ink,width=2)
+    def prep_draw(d):
+        d.ellipse((14,185,235,219),fill=(0,0,0,55))
+        poly(d,[(43,102),(66,114),(66,194),(43,181)],dark)
+        poly(d,[(189,101),(211,88),(211,169),(189,183)],wood)
+        poly(d,[(15,84),(124,25),(233,82),(125,145)],wood2)
+        poly(d,[(15,84),(125,145),(125,162),(15,101)],wood)
+        poly(d,[(125,145),(233,82),(233,100),(125,162)],dark)
+        poly(d,[(27,82),(124,36),(221,83),(125,133)],wood3)
+        d.ellipse((48,68,124,111),fill=gold,outline=dark,width=2)
+        d.ellipse((77,78,97,98),fill="#b9573e",outline=ink,width=2)
+        d.ellipse((146,73,203,112),fill=stone,outline=ink,width=2)
+        d.ellipse((153,68,196,98),fill="#ae6a3d",outline=ink,width=2)
+    save("long_table",(280,220),table)
+    save("round_table",(220,192),round_table)
+    save("bar",(272,260),bar_draw)
+    save("fireplace",(256,260),fireplace_draw)
+    save("shelf",(268,256),shelf_draw)
+    save("prep_table",(248,224),prep_draw)
+
 def light_texture():
     size=128
     img=Image.new("RGBA",(size,size),(0,0,0,0))
@@ -174,8 +277,7 @@ def main():
             atlas.crop(box).save(fd/f"{name}.png",optimize=True)
         print("FURNITURE_SOURCE: original modular atlas")
     else:
-        from live_tavern_fallback import build_fallback
-        build_fallback(OUT)
+        build_fallback_furniture(fd)
         print("FURNITURE_SOURCE: procedural detailed pixel art")
     create_foreground_layers()
     room_backdrop().save(OUT/"room_backdrop.png",optimize=True)
