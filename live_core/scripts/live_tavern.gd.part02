@@ -1,0 +1,226 @@
+    _refresh_inventory_panel()
+
+func _refresh_interface() -> void:
+    if date_label == null:
+        return
+    var hour := int(minutes / 60.0) % 24
+    var minute := int(minutes) % 60
+    date_label.text = "ДЕНЬ %d   •   %02d:%02d   •   ТРАКТИР «ПЕРЕКРЁСТОК»" % [day, hour, minute]
+    money_label.text = "◉  %d монет   •   ГОСТИ: %d/3" % [money, guests.size()]
+    door_button.text = "ЗАКРЫТЬ ДВЕРИ" if tavern_open else "ОТКРЫТЬ ДВЕРИ"
+    notice_label.text = notice_text if notice_timer > 0.0 else ""
+    if kitchen_panel.visible:
+        _refresh_kitchen_panel()
+
+func _refresh_kitchen_panel() -> void:
+    if active_order_id < 0:
+        kitchen_title.text = "КУХОННАЯ СТАНЦИЯ"
+        kitchen_info.text = "Выбери гостя, чтобы принять заказ."
+        cook_button.disabled = true
+        serve_button.disabled = true
+        return
+    var order_index := _find_order(active_order_id)
+    if order_index < 0:
+        kitchen_info.text = "Заказ завершён."
+        cook_button.disabled = true
+        serve_button.disabled = true
+        return
+    var order: Dictionary = orders[order_index]
+    var recipe: Dictionary = RECIPES[str(order["recipe"])]
+    kitchen_title.text = "ЗАКАЗ: " + str(order["guest"])
+    if cooking:
+        kitchen_info.text = str(recipe["name"]) + " готовится… " + str(int(cooking_elapsed / float(recipe["time"]) * 100.0)) + "%"
+    elif cooking_ready:
+        kitchen_info.text = str(recipe["name"]) + " готово. Отправь официанта к столу " + str(int(order["seat"])+1) + "."
+    else:
+        kitchen_info.text = str(recipe["name"]) + "  •  " + _ingredients_line(recipe["items"])
+    cook_button.disabled = cooking or cooking_ready
+    serve_button.disabled = not cooking_ready
+    cook_button.text = "ГОТОВИТСЯ" if cooking else "НАЧАТЬ ГОТОВИТЬ"
+    serve_button.text = "ОТПРАВИТЬ ОФИЦИАНТА"
+
+func _ingredients_line(items: Dictionary) -> String:
+    var names = {"meat":"мясо","potato":"картофель","carrot":"морковь","mushroom":"грибы","flour":"мука","herb":"травы"}
+    var line := ""
+    for id in items:
+        if not line.is_empty():
+            line += " • "
+        line += str(names.get(id,id)) + " × " + str(items[id])
+    return line
+
+func _refresh_orders_panel() -> void:
+    for child in orders_panel.get_children():
+        if child is Label and child.text != "ГОСТИ В ЗАЛЕ":
+            child.queue_free()
+    var y := 42
+    if orders.is_empty():
+        var empty := Label.new()
+        empty.text = "В зале пока тихо. Открой двери, чтобы пригласить посетителей."
+        empty.position = Vector2(14, 48)
+        empty.size = Vector2(240, 90)
+        empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        empty.add_theme_color_override("font_color", Color("#5b402e"))
+        orders_panel.add_child(empty)
+    else:
+        for order in orders:
+            var line := Label.new()
+            line.text = "%s  •  стол %d  •  %s" % [str(order["guest"]), int(order["seat"])+1, _status_text(str(order["status"]))]
+            line.position = Vector2(14, y)
+            line.size = Vector2(240, 25)
+            line.add_theme_font_size_override("font_size", 9)
+            line.add_theme_color_override("font_color", Color("#4c352a"))
+            orders_panel.add_child(line)
+            y += 28
+
+func _status_text(status: String) -> String:
+    var labels = {"waiting":"ожидает","accepted":"принят","cooking":"готовится","ready":"готово","delivering":"несут","eating":"ест"}
+    return str(labels.get(status,status))
+
+func _refresh_inventory_panel() -> void:
+    var names = {"meat":"Мясо","potato":"Картофель","carrot":"Морковь","mushroom":"Грибы","flour":"Мука","berries":"Ягоды","herb":"Травы","water":"Вода","bread":"Хлеб","stew":"Рагу"}
+    var text := "СУМКА И СКЛАД\n\n"
+    for id in inventory:
+        text += "%s   × %d\n" % [str(names.get(id,id)), int(inventory[id])]
+    inventory_label.text = text
+
+func _spawn_guest() -> void:
+    var seat := _find_free_seat()
+    if seat < 0:
+        return
+    var guest_name := GUEST_NAMES[randi() % GUEST_NAMES.size()]
+    var recipes := ["stew", "soup", "bread"]
+    var recipe := recipes[randi() % recipes.size()]
+    var guest_id := guest_serial
+    guest_serial += 1
+    var order := {"id":guest_id,"guest":guest_name,"seat":seat,"recipe":recipe,"reward":int(RECIPES[recipe]["price"]),"status":"waiting","patience":120.0}
+    orders.append(order)
+    if orders_panel != null and orders_panel.visible:
+        _refresh_orders_panel()
+    var actor := _create_actor("guest", 0, guest_name, GUEST_ENTRY, 0.0)
+    actor["id"] = guest_id
+    actor["seat"] = seat
+    actor["order_id"] = guest_id
+    actor["state"] = "entering"
+    actor["path"] = _build_path(GUEST_ENTRY, SEATS[seat])
+    actor["path_index"] = 0
+    actor["speed"] = 86.0
+    actor["label"].text = guest_name
+    guests.append(actor)
+    _set_actor_animation(actor, "walk")
+    _set_guest_bubble(actor, "…")
+    _say(guest_name + " вошёл в трактир.")
+
+func _find_free_seat() -> int:
+    for seat in range(SEATS.size()):
+        var occupied := false
+        for guest in guests:
+            if int(guest.get("seat", -1)) == seat:
+                occupied = true
+                break
+        if not occupied:
+            return seat
+    return -1
+
+func _set_guest_bubble(actor: Dictionary, value: String) -> void:
+    actor["bubble"] = value
+    var label: Label = actor["label"]
+    label.text = str(actor["name"]) + ("   " + value if not value.is_empty() else "")
+
+func _process_guests(delta: float) -> void:
+    for i in range(guests.size() - 1, -1, -1):
+        var guest: Dictionary = guests[i]
+        var state := str(guest["state"])
+        if state == "entering" or state == "leaving":
+            if _advance_actor(guest, delta):
+                if state == "entering":
+                    guest["state"] = "waiting"
+                    _set_actor_animation(guest, "idle")
+                    _set_guest_bubble(guest, "?")
+                    _say(str(guest["name"]) + " сел за столик. Нажми на гостя, чтобы принять заказ.")
+                else:
+                    var node: Node2D = guest["node"]
+                    world_layer.remove_child(node)
+                    node.queue_free()
+                    guests.remove_at(i)
+        elif state == "eating":
+            guest["timer"] = float(guest["timer"]) - delta
+            if float(guest["timer"]) <= 0.0:
+                _finish_guest_order(int(guest["order_id"]))
+                guest["state"] = "leaving"
+                guest["path"] = _build_path(guest["node"].position, EXIT_POINT)
+                guest["path_index"] = 0
+                _set_actor_animation(guest, "walk")
+                _set_guest_bubble(guest, "♥")
+        elif state == "waiting" and active_order_id != int(guest["order_id"]):
+            var oi := _find_order(int(guest["order_id"]))
+            if oi >= 0:
+                orders[oi]["patience"] = maxf(0.0, float(orders[oi]["patience"]) - delta)
+                if float(orders[oi]["patience"]) <= 0.0:
+                    guest["state"] = "leaving"
+                    guest["path"] = _build_path(guest["node"].position, EXIT_POINT)
+                    guest["path_index"] = 0
+                    orders.remove_at(oi)
+                    _set_actor_animation(guest, "walk")
+                    _say(str(guest["name"]) + " не дождался и ушёл.")
+
+func _process_cooking(delta: float) -> void:
+    if not cooking or active_order_id < 0:
+        return
+    cooking_elapsed += delta
+    var oi := _find_order(active_order_id)
+    if oi < 0:
+        cooking = false
+        return
+    var recipe := str(orders[oi]["recipe"])
+    var duration := float(RECIPES[recipe]["time"])
+    if cooking_elapsed >= duration:
+        cooking = false
+        cooking_ready = true
+        orders[oi]["status"] = "ready"
+        cook_actor["sprite"].play("work")
+        _say(str(RECIPES[recipe]["name"]) + " готово! Официант может нести блюдо.")
+        _refresh_kitchen_panel()
+
+func _select_guest_order(order_id: int) -> void:
+    var oi := _find_order(order_id)
+    if oi < 0:
+        return
+    if active_order_id >= 0 and active_order_id != order_id:
+        _say("Сначала закончи предыдущий заказ.")
+        return
+    if str(orders[oi]["status"]) != "waiting":
+        return
+    active_order_id = order_id
+    orders[oi]["status"] = "accepted"
+    var gi := _find_guest(order_id)
+    if gi >= 0:
+        guests[gi]["state"] = "waiting_food"
+        _set_guest_bubble(guests[gi], "!")
+    _say("Заказ принят. Теперь приготовь блюдо на кухне.")
+    kitchen_panel.visible = true
+    _refresh_kitchen_panel()
+
+func _start_cooking() -> void:
+    if active_order_id < 0 or cooking or cooking_ready:
+        return
+    var oi := _find_order(active_order_id)
+    if oi < 0:
+        return
+    var recipe_id := str(orders[oi]["recipe"])
+    var requirements: Dictionary = RECIPES[recipe_id]["items"]
+    for item in requirements:
+        if int(inventory.get(item, 0)) < int(requirements[item]):
+            _say("Не хватает продуктов. Проверь склад и запасы.")
+            return
+    for item in requirements:
+        inventory[item] = int(inventory[item]) - int(requirements[item])
+    cooking = true
+    cooking_ready = false
+    cooking_elapsed = 0.0
+    cooking_recipe = recipe_id
+    orders[oi]["status"] = "cooking"
+    _set_actor_animation(cook_actor, "work")
+    _set_guest_bubble(guests[_find_guest(active_order_id)], "…")
+    _say("Повар начал готовить: " + str(RECIPES[recipe_id]["name"]) + ".")
+    _refresh_kitchen_panel()
+    _refresh_inventory_panel()
