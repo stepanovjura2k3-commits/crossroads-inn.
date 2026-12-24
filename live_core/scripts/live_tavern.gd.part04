@@ -1,0 +1,182 @@
+func _serve_order() -> void:
+    if active_order_id < 0 or not cooking_ready:
+        return
+    if str(waiter_actor["mode"]) != "idle":
+        _say("Официант ещё занят другим столиком.")
+        return
+    var oi := _find_order(active_order_id)
+    var gi := _find_guest(active_order_id)
+    if oi < 0 or gi < 0:
+        _say("Гость уже покинул трактир.")
+        return
+    var seat := int(orders[oi]["seat"])
+    var path := _build_path(waiter_actor["node"].position, SERVICE_POINTS[seat])
+    if path.is_empty():
+        _say("Не удалось построить маршрут к столику.")
+        return
+    waiter_actor["mode"] = "deliver"
+    waiter_actor["order_id"] = active_order_id
+    waiter_actor["path"] = path
+    waiter_actor["path_index"] = 0
+    waiter_actor["node"].position = WAITER_HOME
+    _set_actor_animation(waiter_actor, "walk")
+    guests[gi]["state"] = "waiting_delivery"
+    _set_guest_bubble(guests[gi], "…")
+    orders[oi]["status"] = "delivering"
+    cooking_ready = false
+    active_order_id = -1
+    kitchen_panel.visible = false
+    _say("Официант несёт заказ к столу %d." % (seat + 1))
+
+func _finish_guest_order(order_id: int) -> void:
+    var oi := _find_order(order_id)
+    if oi < 0:
+        return
+    var reward := int(orders[oi]["reward"])
+    money += reward
+    orders.remove_at(oi)
+    _say("Гость поблагодарил за еду. Получено %d монет." % reward)
+    _refresh_inventory_panel()
+
+func _process_waiter(delta: float) -> void:
+    var mode := str(waiter_actor.get("mode", "idle"))
+    if mode == "idle":
+        return
+    if mode == "deliver" or mode == "return":
+        if _advance_actor(waiter_actor, delta):
+            if mode == "deliver":
+                var gi := _find_guest(int(waiter_actor["order_id"]))
+                if gi >= 0:
+                    guests[gi]["state"] = "eating"
+                    guests[gi]["timer"] = 6.0
+                    _set_actor_animation(guests[gi], "idle")
+                    _set_guest_bubble(guests[gi], "♥")
+                waiter_actor["mode"] = "serving"
+                waiter_actor["timer"] = 1.0
+                _set_actor_animation(waiter_actor, "idle")
+                _say("Блюдо подано. Гость уже пробует его.")
+            else:
+                waiter_actor["mode"] = "idle"
+                waiter_actor["order_id"] = -1
+                waiter_actor["path"] = []
+                _set_actor_animation(waiter_actor, "idle")
+    elif mode == "serving":
+        waiter_actor["timer"] = float(waiter_actor["timer"]) - delta
+        if float(waiter_actor["timer"]) <= 0.0:
+            var route: Array = waiter_actor["path"].duplicate()
+            route.reverse()
+            route.append(WAITER_HOME)
+            waiter_actor["path"] = route
+            waiter_actor["path_index"] = 0
+            waiter_actor["mode"] = "return"
+            _set_actor_animation(waiter_actor, "walk")
+
+func _advance_actor(actor: Dictionary, delta: float) -> bool:
+    var path: Array = actor.get("path", [])
+    var idx := int(actor.get("path_index", 0))
+    if path.is_empty() or idx >= path.size():
+        _set_actor_animation(actor, "idle")
+        return true
+    var node: Node2D = actor["node"]
+    var target: Vector2 = path[idx]
+    var old := node.position
+    var next := old.move_toward(target, float(actor.get("speed", 86.0)) * delta)
+    node.position = next
+    if absf(next.x - old.x) > 0.1:
+        var sprite: AnimatedSprite2D = actor["sprite"]
+        sprite.flip_h = next.x < old.x
+    if next.distance_to(target) <= 1.2:
+        node.position = target
+        idx += 1
+        actor["path_index"] = idx
+    if idx >= path.size():
+        _set_actor_animation(actor, "idle")
+        return true
+    _set_actor_animation(actor, "walk")
+    return false
+
+func _build_path(start: Vector2, target: Vector2) -> Array:
+    if astar == null:
+        return [start, target]
+    var start_cell := _nearest_open_cell(_world_to_cell(start))
+    var goal_cell := _nearest_open_cell(_world_to_cell(target))
+    if start_cell.x < 0 or goal_cell.x < 0:
+        return []
+    var ids: Array[Vector2i] = astar.get_id_path(start_cell, goal_cell)
+    if ids.is_empty():
+        return []
+    var result: Array = []
+    for cell in ids:
+        result.append(Vector2(cell.x * GRID_CELL + GRID_CELL * 0.5, cell.y * GRID_CELL + GRID_CELL * 0.5))
+    if result.size() > 0:
+        result[0] = start
+        result[result.size() - 1] = target
+    return result
+
+func _world_to_cell(point: Vector2) -> Vector2i:
+    return Vector2i(clampi(int(floor(point.x / GRID_CELL)), 0, 47), clampi(int(floor(point.y / GRID_CELL)), 0, 26))
+
+func _nearest_open_cell(origin: Vector2i) -> Vector2i:
+    if not astar.is_point_solid(origin):
+        return origin
+    for radius in range(1, 8):
+        for y in range(-radius, radius + 1):
+            for x in range(-radius, radius + 1):
+                if abs(x) != radius and abs(y) != radius:
+                    continue
+                var candidate := origin + Vector2i(x, y)
+                if candidate.x < 0 or candidate.x >= 48 or candidate.y < 0 or candidate.y >= 27:
+                    continue
+                if not astar.is_point_solid(candidate):
+                    return candidate
+    return Vector2i(-1, -1)
+
+func _find_order(id: int) -> int:
+    for i in range(orders.size()):
+        if int(orders[i]["id"]) == id:
+            return i
+    return -1
+
+func _find_guest(id: int) -> int:
+    for i in range(guests.size()):
+        if int(guests[i].get("order_id", -1)) == id:
+            return i
+    return -1
+
+func _handle_world_tap(position: Vector2) -> void:
+    if kitchen_panel != null and kitchen_panel.visible and Rect2(kitchen_panel.position, kitchen_panel.size).has_point(position):
+        return
+    if inventory_panel != null and inventory_panel.visible and Rect2(inventory_panel.position, inventory_panel.size).has_point(position):
+        return
+    for guest in guests:
+        var center: Vector2 = guest["node"].position
+        if position.distance_to(center + Vector2(0, -28)) <= 38.0:
+            if str(guest["state"]) == "waiting":
+                _select_guest_order(int(guest["order_id"]))
+            else:
+                _say(str(guest["name"]) + " сейчас занят.")
+            return
+    for item in furniture_hitboxes:
+        if item["rect"].has_point(position):
+            if str(item["id"]) == "kitchen" or str(item["id"]) == "prep_table":
+                _show_kitchen()
+            elif str(item["id"]) == "hearth":
+                _say("Огонь в очаге горит ровно и тепло.")
+            elif str(item["id"]) == "bar":
+                _say("За стойкой ждут свежий эль и тёплые кружки.")
+            return
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch and event.pressed:
+        _handle_world_tap(event.position)
+    elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+        _handle_world_tap(event.position)
+
+func _add_hitbox(rect: Rect2, kind: String) -> void:
+    furniture_hitboxes.append({"rect":rect,"id":kind})
+
+func _say(message: String) -> void:
+    notice_text = message
+    notice_timer = 4.0
+    if notice_label != null:
+        notice_label.text = message
