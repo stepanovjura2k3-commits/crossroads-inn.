@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   live-tavern:
@@ -51,8 +51,6 @@ jobs:
           test -s "$ORIGINAL_PROJECT/assets/tavern_characters.png"
           mkdir -p live_core/assets
           cp "$ORIGINAL_PROJECT/assets/tavern_characters.png" live_core/assets/npc_atlas.png
-          cp live_core/README_RU.txt live_core/README_RU.txt.tmp
-          mv live_core/README_RU.txt.tmp live_core/README_RU.txt
           echo "ORIGINAL_PROJECT=$ORIGINAL_PROJECT" >> "$GITHUB_ENV"
 
       - name: Assemble GDScript and create modular furniture assets
@@ -111,6 +109,18 @@ jobs:
           xvfb-run -a "$GODOT_BIN" --path live_core --script res://tests/capture_scene.gd 2>&1 | tee godot-preview.log
           grep -q "LIVE_TAVERN_PREVIEW: PASS" godot-preview.log
           test -s live_core/live_tavern_preview.png
+
+      - name: Publish rendered preview on an isolated branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          PREVIEW_BRANCH="preview/live-tavern-v0.4-run-${GITHUB_RUN_NUMBER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$PREVIEW_BRANCH"
+          git add live_core/live_tavern_preview.png
+          git commit -m "Capture live tavern preview [skip ci]"
+          git push origin "HEAD:refs/heads/$PREVIEW_BRANCH"
 
       - name: Package clean Xogot project
         shell: bash
