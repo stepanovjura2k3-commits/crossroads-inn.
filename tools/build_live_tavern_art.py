@@ -20,10 +20,14 @@ CROPS = {
 def assemble_atlas():
     parts = []
     for i in range(1, 12):
-        path = SRC / f"furniture_atlas.webp.b64.part{i:02d}"
-        if not path.is_file():
-            raise SystemExit(f"Missing furniture atlas segment: {path}")
-        parts.append(re.sub(r"\\s+", "", path.read_text(encoding="ascii")))
+        if i == 10:
+            paths = [SRC / "furniture_atlas.webp.b64.part10a", SRC / "furniture_atlas.webp.b64.part10b"]
+        else:
+            paths = [SRC / f"furniture_atlas.webp.b64.part{i:02d}"]
+        for path in paths:
+            if not path.is_file():
+                raise SystemExit(f"Missing furniture atlas segment: {path}")
+            parts.append(re.sub(r"\\s+", "", path.read_text(encoding="ascii")))
     raw = base64.b64decode("".join(parts), validate=True)
     digest = hashlib.sha256(raw).hexdigest()
     if digest != EXPECTED_SHA:
