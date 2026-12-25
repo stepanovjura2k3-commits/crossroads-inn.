@@ -18,33 +18,51 @@ CROPS = {
 }
 
 def assemble_atlas():
-    parts = []
-    for i in range(1, 12):
-        if i == 1:
-            paths = [SRC / "furniture_atlas.webp.b64.part01a", SRC / "furniture_atlas.webp.b64.part01b"]
-        elif i == 10:
-            paths = [SRC / "furniture_atlas.webp.b64.part10a", SRC / "furniture_atlas.webp.b64.part10b"]
-        elif i == 11:
-            paths = [SRC / "furniture_atlas.webp.b64.part11a", SRC / "furniture_atlas.webp.b64.part11b"]
-        else:
-            paths = [SRC / f"furniture_atlas.webp.b64.part{i:02d}"]
-        for path in paths:
-            if not path.is_file():
-                return None
-            parts.append(re.sub(r"\\s+", "", path.read_text(encoding="ascii")))
-    try:
-        raw = base64.b64decode("".join(parts))
-        atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
-        if atlas.size != (768, 512):
-            return None
-        digest = hashlib.sha256(raw).hexdigest()
-        if digest != EXPECTED_SHA:
-            print(f"FURNITURE_ATLAS: checksum mismatch ({digest}); using procedural art fallback")
-            return None
-        return atlas
-    except Exception as exc:
-        print(f"FURNITURE_ATLAS: could not decode ({exc}); using procedural art fallback")
+    """Try the split and unsplit source chunks; accept only the known-good atlas."""
+    fixed = [SRC / f"furniture_atlas.webp.b64.part{i:02d}" for i in range(2, 10)]
+
+    def variants(index: int):
+        split = [
+            SRC / f"furniture_atlas.webp.b64.part{index:02d}a",
+            SRC / f"furniture_atlas.webp.b64.part{index:02d}b",
+        ]
+        whole = SRC / f"furniture_atlas.webp.b64.part{index:02d}"
+        result = []
+        if all(path.is_file() for path in split):
+            result.append(split)
+        if whole.is_file():
+            result.append([whole])
+        return result
+
+    first = variants(1)
+    tenth = variants(10)
+    eleventh = variants(11)
+    if not first or not tenth or not eleventh or not all(path.is_file() for path in fixed):
+        print("FURNITURE_ATLAS: source chunks are incomplete; using procedural art fallback")
         return None
+
+    for first_parts in first:
+        for tenth_parts in tenth:
+            for last_parts in eleventh:
+                parts = first_parts + fixed + tenth_parts + last_parts
+                try:
+                    encoded = "".join(
+                        re.sub(r"\s+", "", path.read_text(encoding="ascii"))
+                        for path in parts
+                    )
+                    raw = base64.b64decode(encoded)
+                    atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
+                    if atlas.size != (768, 512):
+                        continue
+                    digest = hashlib.sha256(raw).hexdigest()
+                    if digest == EXPECTED_SHA:
+                        return atlas
+                    print(f"FURNITURE_ATLAS: checksum mismatch for chunk variant ({digest})")
+                except Exception as exc:
+                    print(f"FURNITURE_ATLAS: chunk variant could not be decoded ({exc})")
+
+    print("FURNITURE_ATLAS: no source chunk combination matched the validated atlas; using procedural art fallback")
+    return None
 
 def room_backdrop():
     """Build a layered, warm pixel-art tavern room with textured timber and floor."""
