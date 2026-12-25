@@ -1,4 +1,4 @@
-name: Crossroads Inn — Live Tavern Rebuild 0.4
+name: Crossroads Inn — Live Tavern Rebuild 0.5
 
 on:
   push:
@@ -63,6 +63,7 @@ jobs:
               live_core/scripts/live_tavern.gd.part03 \
               live_core/scripts/live_tavern.gd.part04 \
               > live_core/scripts/live_tavern.gd
+          python -m py_compile tools/build_live_tavern_art.py
           python tools/build_live_tavern_art.py
           test -s live_core/assets/room_backdrop.png
           test -s live_core/assets/furniture/bar.png
@@ -103,7 +104,7 @@ jobs:
           fi
 
       - name: Capture actual tavern viewport (optional; disabled in archive build)
-        if: false
+        if: true
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
@@ -123,7 +124,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PREVIEW_BRANCH="preview/live-tavern-v0.4-run-${GITHUB_RUN_NUMBER}"
+          PREVIEW_BRANCH="preview/live-tavern-v0.5-run-${GITHUB_RUN_NUMBER}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$PREVIEW_BRANCH"
@@ -135,7 +136,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p .ci/output/CrossroadsInn_LiveTavern_v0.4
+          mkdir -p .ci/output/CrossroadsInn_LiveTavern_v0.5
           cp -a live_core/. .ci/output/CrossroadsInn_LiveTavern_v0.4/
           rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.4/.godot
           rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.4/tests
@@ -147,7 +148,7 @@ jobs:
       - name: Upload Xogot project archive and visual preview
         uses: actions/upload-artifact@v4
         with:
-          name: CrossroadsInn-LiveTavern-v0.4-iPhone
+          name: CrossroadsInn-LiveTavern-v0.5-iPhone
           path: |
             .ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip
             live_core/live_tavern_preview.png
