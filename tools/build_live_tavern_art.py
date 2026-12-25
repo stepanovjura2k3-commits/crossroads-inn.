@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
-import base64, hashlib, io, re
+import base64, hashlib, io, random, re
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -18,108 +18,242 @@ CROPS = {
 }
 
 def assemble_atlas():
-    parts = []
-    for i in range(1, 12):
-        if i == 1:
-            paths = [SRC / "furniture_atlas.webp.b64.part01a", SRC / "furniture_atlas.webp.b64.part01b"]
-        elif i == 10:
-            paths = [SRC / "furniture_atlas.webp.b64.part10a", SRC / "furniture_atlas.webp.b64.part10b"]
-        elif i == 11:
-            paths = [SRC / "furniture_atlas.webp.b64.part11a", SRC / "furniture_atlas.webp.b64.part11b"]
-        else:
-            paths = [SRC / f"furniture_atlas.webp.b64.part{i:02d}"]
-        for path in paths:
-            if not path.is_file():
-                return None
-            parts.append(re.sub(r"\\s+", "", path.read_text(encoding="ascii")))
-    try:
-        raw = base64.b64decode("".join(parts))
-        atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
-        if atlas.size != (768, 512):
-            return None
-        digest = hashlib.sha256(raw).hexdigest()
-        if digest != EXPECTED_SHA:
-            print(f"FURNITURE_ATLAS: checksum mismatch ({digest}); using procedural art fallback")
-            return None
-        return atlas
-    except Exception as exc:
-        print(f"FURNITURE_ATLAS: could not decode ({exc}); using procedural art fallback")
+    """Try the split and unsplit source chunks; accept only the known-good atlas."""
+    fixed = [SRC / f"furniture_atlas.webp.b64.part{i:02d}" for i in range(2, 10)]
+
+    def variants(index: int):
+        split = [
+            SRC / f"furniture_atlas.webp.b64.part{index:02d}a",
+            SRC / f"furniture_atlas.webp.b64.part{index:02d}b",
+        ]
+        whole = SRC / f"furniture_atlas.webp.b64.part{index:02d}"
+        result = []
+        if all(path.is_file() for path in split):
+            result.append(split)
+        if whole.is_file():
+            result.append([whole])
+        return result
+
+    first = variants(1)
+    tenth = variants(10)
+    eleventh = variants(11)
+    if not first or not tenth or not eleventh or not all(path.is_file() for path in fixed):
+        print("FURNITURE_ATLAS: source chunks are incomplete; using procedural art fallback")
         return None
 
+    for first_parts in first:
+        for tenth_parts in tenth:
+            for last_parts in eleventh:
+                parts = first_parts + fixed + tenth_parts + last_parts
+                try:
+                    encoded = "".join(
+                        re.sub(r"\s+", "", path.read_text(encoding="ascii"))
+                        for path in parts
+                    )
+                    raw = base64.b64decode(encoded)
+                    atlas = Image.open(io.BytesIO(raw)).convert("RGBA")
+                    if atlas.size != (768, 512):
+                        continue
+                    digest = hashlib.sha256(raw).hexdigest()
+                    if digest == EXPECTED_SHA:
+                        return atlas
+                    print(f"FURNITURE_ATLAS: checksum mismatch for chunk variant ({digest})")
+                except Exception as exc:
+                    print(f"FURNITURE_ATLAS: chunk variant could not be decoded ({exc})")
+
+    print("FURNITURE_ATLAS: no source chunk combination matched the validated atlas; using procedural art fallback")
+    return None
+
 def room_backdrop():
+    """Build a layered, warm pixel-art tavern room with textured timber and floor."""
     w, h = 960, 540
-    im = Image.new("RGB", (w, h), "#4a2d26")
+    rng = random.Random(2026)
+    im = Image.new("RGBA", (w, h), "#34231e")
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, w, 170), fill="#57362b")
-    for x in range(0, w, 118):
-        d.rectangle((x,18,x+5,160),fill="#38241f")
-        d.rectangle((x+8,24,x+108,151),fill="#65402f")
-        d.rectangle((x+13,30,x+103,145),fill="#704833")
-        for yy in (48,82,116):
-            d.line((x+17,yy,x+99,yy),fill="#7d5037",width=2)
-        d.line((x+13,35,x+13,143),fill="#986342",width=2)
-    d.rectangle((0,0,w,17),fill="#2c1e1b")
-    d.rectangle((0,151,w,171),fill="#39251f")
-    d.rectangle((0,157,w,163),fill="#9a6945")
-    for x in (245,455):
-        d.rectangle((x-3,37,x+111,143),fill="#2d201e",outline="#241a19",width=5)
-        d.rectangle((x+5,45,x+103,135),fill="#b87642")
-        d.rectangle((x+11,51,x+97,129),fill="#e2ad65")
-        d.rectangle((x+15,55,x+93,125),fill="#efc982")
-        d.line((x+54,53,x+54,127),fill="#6b4935",width=5)
-        d.line((x+13,90,x+95,90),fill="#6b4935",width=5)
-        d.rectangle((x-7,136,x+115,146),fill="#815338")
-    d.rectangle((704,34,900,118),fill="#2e201d",outline="#a9794f",width=4)
-    d.rectangle((711,41,893,111),fill="#815038",outline="#d3a66b",width=2)
-    d.rectangle((721,50,883,102),fill="#5b392c")
-    d.text((751,65),"CROSSROADS INN",fill="#efcd8d",stroke_width=1,stroke_fill="#503024")
-    d.rectangle((0,0,960,5),fill="#251a19")
-    d.rectangle((0,174,w,h),fill="#68442f")
-    palette=["#735039","#79563b","#68442f","#805a3b","#6e4932","#775138"]
-    for row,y in enumerate(range(176,h,36)):
-        d.rectangle((0,y,w,min(h,y+34)),fill=palette[row%len(palette)])
-        offset=0 if row%2==0 else 76
-        for x in range(-offset,w,154):
-            d.line((x,y+2,x,min(h,y+31)),fill="#4c3227",width=2)
-            d.line((x+4,y+3,x+4,min(h,y+30)),fill="#9a6d48",width=1)
-            for k in (21,65,103):
-                xx=x+k
-                if 4<=xx<w-4:
-                    d.point((xx,y+8),fill="#b08052")
-                    d.point((xx+2,y+10),fill="#3e2a24")
-        for x in range((row*23)%70,w,95):
-            d.line((x,y+16,x+30,y+15),fill="#8b6040",width=1)
-            d.line((x+44,y+25,x+68,y+24),fill="#54372a",width=1)
-        d.line((0,y+34,w,y+34),fill="#422c24",width=2)
-    rug=[(226,290),(655,290),(805,450),(650,521),(254,521),(111,421)]
-    d.polygon(rug,fill="#783f38",outline="#382522",width=5)
-    d.line(rug+[rug[0]],fill="#c18a55",width=6)
-    d.line([(245,307),(645,307),(780,447),(640,503),(267,503),(137,419),(245,307)],fill="#d2a266",width=3)
-    d.line([(261,322),(632,322),(755,445),(628,487),(278,487),(163,418),(261,322)],fill="#4b3130",width=3)
-    for x in range(286,704,28):
-        d.line((x,350,x+10,365),fill="#bd8651",width=2)
-        d.line((x,465,x+10,450),fill="#bd8651",width=2)
-    for y in range(355,472,24):
-        d.rectangle((466,y,476,y+10),fill="#d1a063")
-        d.rectangle((450,y+8,460,y+18),fill="#d1a063")
-    d.rectangle((8,172,92,322),fill="#30201d",outline="#211817",width=6)
-    d.rectangle((16,180,84,314),fill="#7b4d34",outline="#ac7549",width=3)
-    d.rectangle((24,188,76,306),fill="#3b2923")
-    d.rectangle((44,188,49,306),fill="#986546")
-    d.ellipse((63,241,69,247),fill="#e6bd77")
-    d.rectangle((18,317,94,327),fill="#36231d")
-    d.rectangle((26,329,104,337),fill="#775039")
-    d.rectangle((36,339,114,347),fill="#69432f")
-    d.rectangle((46,349,124,357),fill="#57392b")
-    for x,y in ((165,92),(660,92),(925,96)):
-        d.rectangle((x-4,y,x+4,y+20),fill="#3c2822")
-        d.rectangle((x-9,y-10,x+9,y+3),fill="#70462e",outline="#c38a50",width=2)
-        d.rectangle((x-4,y-7,x+4,y),fill="#ffc96f")
-        d.point((x,y-4),fill="#fff0b4")
-    glow=Image.new("RGBA",(w,h),(0,0,0,0))
-    ImageDraw.Draw(glow).ellipse((35,205,275,430),fill=(235,112,40,35))
-    glow=glow.filter(ImageFilter.GaussianBlur(38))
-    return Image.alpha_composite(im.convert("RGBA"),glow)
+
+    # Back wall: deep oak panels, recessed mouldings and heavy structural beams.
+    d.rectangle((0, 0, w, 178), fill="#503328")
+    d.rectangle((0, 0, w, 15), fill="#261a18")
+    d.rectangle((0, 15, w, 22), fill="#8a5c3c")
+    for x in range(-6, w, 118):
+        panel = rng.choice(["#67432f", "#704a34", "#62402e", "#765039"])
+        d.rectangle((x + 7, 23, x + 110, 157), fill=panel)
+        d.rectangle((x + 14, 30, x + 103, 151), fill="#56382b", outline="#38251f", width=3)
+        d.rectangle((x + 19, 35, x + 98, 146), fill=panel)
+        d.line((x + 19, 38, x + 98, 38), fill="#986847", width=2)
+        d.line((x + 19, 143, x + 98, 143), fill="#3c2922", width=2)
+        d.line((x + 23, 42, x + 23, 139), fill="#81583d", width=2)
+        d.line((x + 94, 42, x + 94, 139), fill="#4a3025", width=2)
+        for _ in range(15):
+            gx = rng.randint(x + 25, x + 91)
+            gy = rng.randint(43, 136)
+            length = rng.randint(5, 28)
+            tone = rng.choice(["#80583d", "#8a6042", "#4b3025", "#5a392a"])
+            d.line((gx, gy, min(x + 95, gx + length), gy + rng.choice([-1, 0, 1])), fill=tone, width=1)
+
+    # Main timber posts and crown beam.
+    d.rectangle((0, 160, w, 178), fill="#37231e")
+    d.rectangle((0, 165, w, 169), fill="#a16e48")
+    for x in (0, 226, 438, 676, 936):
+        d.rectangle((x, 14, x + 13, 177), fill="#30201c")
+        d.rectangle((x + 3, 18, x + 7, 169), fill="#805237")
+        d.line((x + 9, 20, x + 9, 168), fill="#4a3025", width=2)
+        d.rectangle((x - 3, 17, x + 16, 25), fill="#986643")
+
+    # Two tall leaded windows with a cool dusk view and heavy curtains.
+    def draw_window(x):
+        d.rectangle((x - 10, 28, x + 116, 150), fill="#291d1a", outline="#241918", width=5)
+        d.rectangle((x - 3, 34, x + 109, 143), fill="#a06a43", outline="#d6a06a", width=3)
+        d.rectangle((x + 4, 41, x + 102, 136), fill="#41504d")
+        d.rectangle((x + 7, 44, x + 99, 133), fill="#62756b")
+        d.rectangle((x + 7, 44, x + 99, 77), fill="#73857c")
+        d.polygon([(x + 7, 103), (x + 29, 82), (x + 49, 99), (x + 70, 79), (x + 99, 104), (x + 99, 133), (x + 7, 133)], fill="#455b50")
+        d.polygon([(x + 7, 116), (x + 28, 99), (x + 50, 114), (x + 72, 96), (x + 99, 116), (x + 99, 133), (x + 7, 133)], fill="#35473e")
+        d.line((x + 7, 81, x + 99, 81), fill="#b9a17c", width=2)
+        d.line((x + 53, 43, x + 53, 134), fill="#4c3023", width=7)
+        d.line((x + 8, 88, x + 99, 88), fill="#4c3023", width=6)
+        d.line((x + 56, 44, x + 56, 133), fill="#c18a56", width=1)
+        d.line((x + 10, 91, x + 98, 91), fill="#c18a56", width=1)
+        # Glints on the glass keep the window from reading as a flat yellow block.
+        d.line((x + 13, 48, x + 42, 48), fill="#c3b28e", width=2)
+        d.line((x + 13, 52, x + 29, 52), fill="#a4a28a", width=1)
+        d.line((x + 66, 122, x + 91, 122), fill="#839084", width=1)
+        # Curtains hang from a carved rod.
+        d.line((x - 7, 30, x + 113, 30), fill="#c18a56", width=3)
+        d.polygon([(x - 3, 35), (x + 18, 38), (x + 15, 126), (x + 6, 116)], fill="#813f36", outline="#40251f")
+        d.polygon([(x + 89, 38), (x + 108, 35), (x + 104, 116), (x + 94, 126)], fill="#813f36", outline="#40251f")
+        d.line((x + 7, 42, x + 11, 108), fill="#ae6550", width=2)
+        d.line((x + 98, 42, x + 101, 108), fill="#a15b49", width=2)
+        d.rectangle((x - 12, 143, x + 118, 153), fill="#815236", outline="#38251f", width=2)
+        d.line((x - 5, 145, x + 111, 145), fill="#d2a06c", width=2)
+
+    draw_window(245)
+    draw_window(455)
+
+    # The inn's carved sign and a little heraldic compass rose.
+    d.rectangle((704, 34, 908, 121), fill="#2b1d1a", outline="#a9794f", width=5)
+    d.rectangle((711, 41, 901, 114), fill="#75482f", outline="#d6a66f", width=3)
+    d.rectangle((720, 49, 892, 106), fill="#503126", outline="#3a241e", width=2)
+    d.line((728, 54, 884, 54), fill="#9e7048", width=1)
+    d.line((728, 101, 884, 101), fill="#9e7048", width=1)
+    d.ellipse((728, 63, 754, 89), fill="#b3814d", outline="#e2bb7d", width=2)
+    d.polygon([(741, 66), (746, 76), (741, 86), (736, 76)], fill="#f0d39a")
+    d.line((741, 60, 741, 93), fill="#e1bd82", width=1)
+    d.text((762, 66), "CROSSROADS INN", fill="#f0d19a", stroke_width=1, stroke_fill="#3c271f")
+    d.text((793, 88), "EST. 1427", fill="#c89a66", stroke_width=1, stroke_fill="#3c271f")
+
+    # Stonework behind the hearth, visible around the fireplace sprite.
+    d.rectangle((17, 180, 236, 367), fill="#696153", outline="#30231f", width=5)
+    for row, y in enumerate(range(187, 360, 24)):
+        offset = 0 if row % 2 == 0 else 21
+        for x in range(24 + offset, 230, 46):
+            shade = rng.choice(["#8b806c", "#948875", "#766c5c", "#a1957e"])
+            d.rectangle((x, y, x + 39, y + 18), fill=shade, outline="#4c4035", width=2)
+            d.line((x + 4, y + 3, x + 22, y + 3), fill="#b4a58c", width=1)
+            d.point((x + 31, y + 13), fill="#55483a")
+    d.rectangle((8, 354, 245, 372), fill="#3b2923", outline="#261b19", width=3)
+    d.line((14, 356, 239, 356), fill="#b18a5e", width=2)
+
+    # Side door and wall trim.
+    d.rectangle((12, 181, 101, 352), fill="#2a1c19", outline="#211715", width=5)
+    d.rectangle((19, 188, 94, 345), fill="#73492f", outline="#a06f45", width=3)
+    d.rectangle((26, 196, 87, 337), fill="#3f2921", outline="#2d1d19", width=3)
+    d.rectangle((32, 202, 81, 330), fill="#68412c")
+    d.line((56, 204, 56, 329), fill="#3d281f", width=4)
+    d.ellipse((75, 265, 82, 272), fill="#e6c07d", outline="#6b482e")
+    d.rectangle((15, 345, 109, 356), fill="#38241f")
+    d.line((20, 349, 103, 349), fill="#b07c4e", width=2)
+
+    # Candle sconces, aligned with the dynamic PointLight2D lamps in the scene.
+    for x, y in ((165, 92), (660, 92), (925, 96)):
+        d.rectangle((x - 3, y + 2, x + 4, y + 24), fill="#3b2822")
+        d.polygon([(x - 12, y + 12), (x + 12, y + 12), (x + 7, y + 20), (x - 7, y + 20)], fill="#795033", outline="#291b18")
+        d.rectangle((x - 6, y - 10, x + 6, y + 4), fill="#b17b49", outline="#4a3023", width=2)
+        d.rectangle((x - 3, y - 7, x + 3, y + 1), fill="#ffc76d")
+        d.polygon([(x - 3, y - 7), (x, y - 17), (x + 3, y - 7)], fill="#ffe5a0")
+        d.point((x, y - 11), fill="#fff5c8")
+
+    # Floorboards: uneven plank lengths, grain, knots, nails and edge highlights.
+    d.rectangle((0, 174, w, h), fill="#563827")
+    d.rectangle((0, 174, w, 185), fill="#30211c")
+    d.line((0, 184, w, 184), fill="#a4764d", width=2)
+    floor_colors = ["#68452f", "#745039", "#62402d", "#80583d", "#6d4831", "#795238", "#5d3c2b"]
+    for row, y in enumerate(range(188, h - 32, 35)):
+        offset = 73 if row % 2 else 0
+        x = -offset
+        while x < w:
+            board_w = rng.randint(92, 176)
+            x1 = x + board_w
+            color = rng.choice(floor_colors)
+            d.rectangle((x + 1, y, x1 - 1, min(h, y + 32)), fill=color)
+            d.line((x + 2, y + 1, x1 - 2, y + 1), fill="#9a6d48", width=1)
+            d.line((x + 2, min(h - 1, y + 31), x1 - 2, min(h - 1, y + 31)), fill="#39271f", width=2)
+            d.line((x1, y + 2, x1, min(h, y + 32)), fill="#3d2921", width=2)
+            for _ in range(rng.randint(2, 5)):
+                gy = rng.randint(y + 5, min(h - 3, y + 27))
+                gx = rng.randint(x + 8, max(x + 8, x1 - 24))
+                span = rng.randint(8, min(55, max(9, x1 - gx - 3)))
+                grain = rng.choice(["#8e6241", "#986a46", "#503427", "#a0724c"])
+                d.line((gx, gy, gx + span, gy + rng.choice([-1, 0, 0, 1])), fill=grain, width=1)
+            if rng.random() < 0.32:
+                kx = rng.randint(x + 18, max(x + 18, x1 - 18))
+                ky = rng.randint(y + 8, min(h - 8, y + 25))
+                d.ellipse((kx - 5, ky - 2, kx + 5, ky + 2), outline="#4c3024", width=1)
+                d.ellipse((kx - 2, ky - 1, kx + 2, ky + 1), fill="#9a6a44")
+            for nx in (x + 10, x1 - 10):
+                if 0 < nx < w and rng.random() < 0.55:
+                    d.ellipse((nx - 1, y + 5, nx + 1, y + 7), fill="#36231d")
+            x = x1
+
+    # Layered woven rug with a darker drop shadow and a compass-like centre motif.
+    rug = [(226, 290), (655, 290), (805, 450), (650, 521), (254, 521), (111, 421)]
+    rug_shadow = [(x + 7, y + 9) for x, y in rug]
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).polygon(rug_shadow, fill=(8, 5, 4, 125))
+    im = Image.alpha_composite(im, shadow.filter(ImageFilter.GaussianBlur(8)))
+    d = ImageDraw.Draw(im)
+    d.polygon(rug, fill="#563033")
+    d.line(rug + [rug[0]], fill="#291c1d", width=8)
+    d.line(rug + [rug[0]], fill="#bd8958", width=5)
+    inner = [(245, 307), (645, 307), (780, 447), (640, 503), (267, 503), (137, 419)]
+    d.line(inner + [inner[0]], fill="#e0b678", width=3)
+    inner2 = [(263, 322), (628, 322), (754, 445), (628, 486), (281, 486), (160, 418)]
+    d.line(inner2 + [inner2[0]], fill="#8f5a46", width=3)
+    # Repeating woven diamonds along the field and the border.
+    for x in range(270, 690, 31):
+        for y in (344, 374, 404, 434, 464):
+            d.polygon([(x, y - 7), (x + 7, y), (x, y + 7), (x - 7, y)], fill="#c08c5b")
+            d.point((x, y), fill="#4b2d2c")
+    for x in range(285, 690, 42):
+        d.polygon([(x, 326), (x + 5, 333), (x, 340), (x - 5, 333)], fill="#dfb578")
+        d.polygon([(x, 475), (x + 5, 482), (x, 489), (x - 5, 482)], fill="#dfb578")
+    d.ellipse((388, 354, 555, 465), outline="#d4a36a", width=3)
+    d.ellipse((406, 366, 537, 453), outline="#8b5744", width=2)
+    d.polygon([(472, 365), (509, 410), (472, 455), (435, 410)], outline="#e1b779", fill="#743d3b")
+    d.polygon([(472, 379), (495, 410), (472, 441), (449, 410)], outline="#d7a66e", fill="#4a3030")
+    d.ellipse((463, 401, 481, 419), fill="#d8ae75", outline="#392522", width=2)
+    # Fine rug tassels add a crafted edge rather than a flat polygon.
+    for x, y in ((226, 290), (655, 290), (805, 450), (650, 521), (254, 521), (111, 421)):
+        d.line((x, y, x - 5, y + 8), fill="#d1a06b", width=2)
+        d.line((x + 3, y + 1, x + 1, y + 10), fill="#a8754d", width=1)
+
+    # Low, soft pools of amber light and subtle edge falloff.
+    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse((42, 192, 282, 440), fill=(242, 119, 48, 34))
+    gd.ellipse((95, 18, 245, 190), fill=(255, 190, 105, 18))
+    gd.ellipse((585, 18, 735, 190), fill=(255, 190, 105, 16))
+    gd.ellipse((850, 22, 960, 205), fill=(255, 180, 90, 14))
+    glow = glow.filter(ImageFilter.GaussianBlur(30))
+    im = Image.alpha_composite(im, glow)
+
+    vignette = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    vd = ImageDraw.Draw(vignette)
+    for inset in range(0, 28, 2):
+        alpha = max(0, 18 - inset // 2)
+        vd.rectangle((inset, inset, w - inset - 1, h - inset - 1), outline=(18, 10, 8, alpha), width=2)
+    vignette = vignette.filter(ImageFilter.GaussianBlur(12))
+    return Image.alpha_composite(im, vignette)
 
 def create_foreground_layers():
     folder = OUT / "furniture"

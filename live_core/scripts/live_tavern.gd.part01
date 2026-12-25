@@ -72,6 +72,7 @@ var cook_actor: Dictionary = {}
 var manager_actor: Dictionary = {}
 var flame: AnimatedSprite2D
 var fire_light: PointLight2D
+var ambient_lights: Array[PointLight2D] = []
 
 func _ready() -> void:
     randomize()
@@ -104,6 +105,9 @@ func _process(delta: float) -> void:
     _process_waiter(delta)
     if fire_light != null:
         fire_light.energy = 0.72 + sin(world_clock * 5.2) * 0.08 + sin(world_clock * 8.1) * 0.04
+    for i in range(ambient_lights.size()):
+        var lamp_light: PointLight2D = ambient_lights[i]
+        lamp_light.energy = 0.25 + sin(world_clock * (4.1 + float(i)) + float(i) * 1.7) * 0.025
     _refresh_interface()
 
 func _build_room() -> void:

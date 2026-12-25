@@ -47,6 +47,23 @@ func _build_fire_effects() -> void:
     fire_light.z_index = 24
     world_layer.add_child(fire_light)
 
+    # Warm pools of light sit just below the three wall sconces.
+    var wall_lamp_positions: Array[Vector2] = [
+        Vector2(165, 92),
+        Vector2(660, 92),
+        Vector2(925, 96)
+    ]
+    for lamp_position in wall_lamp_positions:
+        var lamp_light := PointLight2D.new()
+        lamp_light.texture = load(LIGHT_PATH)
+        lamp_light.texture_scale = 0.82
+        lamp_light.color = Color("#ffc276")
+        lamp_light.energy = 0.25
+        lamp_light.position = lamp_position
+        lamp_light.z_index = 2
+        ambient_lights.append(lamp_light)
+        world_layer.add_child(lamp_light)
+
 func _build_interface() -> void:
     ui = CanvasLayer.new()
     add_child(ui)

@@ -1,4 +1,4 @@
-name: Crossroads Inn — Live Tavern Rebuild 0.4
+name: Crossroads Inn — Live Tavern Rebuild 0.5
 
 on:
   push:
@@ -63,6 +63,7 @@ jobs:
               live_core/scripts/live_tavern.gd.part03 \
               live_core/scripts/live_tavern.gd.part04 \
               > live_core/scripts/live_tavern.gd
+          python -m py_compile tools/build_live_tavern_art.py
           python tools/build_live_tavern_art.py
           test -s live_core/assets/room_backdrop.png
           test -s live_core/assets/furniture/bar.png
@@ -102,8 +103,8 @@ jobs:
             exit 1
           fi
 
-      - name: Capture actual tavern viewport (optional; disabled in archive build)
-        if: false
+      - name: Capture actual tavern viewport
+        if: true
         continue-on-error: true
         timeout-minutes: 2
         shell: bash
@@ -123,7 +124,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PREVIEW_BRANCH="preview/live-tavern-v0.4-run-${GITHUB_RUN_NUMBER}"
+          PREVIEW_BRANCH="preview/live-tavern-v0.5-run-${GITHUB_RUN_NUMBER}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$PREVIEW_BRANCH"
@@ -135,21 +136,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p .ci/output/CrossroadsInn_LiveTavern_v0.4
-          cp -a live_core/. .ci/output/CrossroadsInn_LiveTavern_v0.4/
-          rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.4/.godot
-          rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.4/tests
-          find .ci/output/CrossroadsInn_LiveTavern_v0.4 -name '*.part*' -delete
+          mkdir -p .ci/output/CrossroadsInn_LiveTavern_v0.5
+          cp -a live_core/. .ci/output/CrossroadsInn_LiveTavern_v0.5/
+          rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.5/.godot
+          rm -rf .ci/output/CrossroadsInn_LiveTavern_v0.5/tests
+          find .ci/output/CrossroadsInn_LiveTavern_v0.5 -name '*.part*' -delete
           cd .ci/output
-          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip" CrossroadsInn_LiveTavern_v0.4
-          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip"
+          zip -qr "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.5_iPhone.zip" CrossroadsInn_LiveTavern_v0.5
+          test -s "$GITHUB_WORKSPACE/.ci/output/CrossroadsInn_LiveTavern_v0.5_iPhone.zip"
 
       - name: Upload Xogot project archive and visual preview
         uses: actions/upload-artifact@v4
         with:
-          name: CrossroadsInn-LiveTavern-v0.4-iPhone
+          name: CrossroadsInn-LiveTavern-v0.5-iPhone
           path: |
-            .ci/output/CrossroadsInn_LiveTavern_v0.4_iPhone.zip
+            .ci/output/CrossroadsInn_LiveTavern_v0.5_iPhone.zip
             live_core/live_tavern_preview.png
           if-no-files-found: warn
           retention-days: 30
