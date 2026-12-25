@@ -160,7 +160,7 @@ def room_backdrop():
     d.rectangle((0, 174, w, 185), fill="#30211c")
     d.line((0, 184, w, 184), fill="#a4764d", width=2)
     floor_colors = ["#68452f", "#745039", "#62402d", "#80583d", "#6d4831", "#795238", "#5d3c2b"]
-    for row, y in enumerate(range(188, h, 35)):
+    for row, y in enumerate(range(188, h - 32, 35)):
         offset = 73 if row % 2 else 0
         x = -offset
         while x < w:
