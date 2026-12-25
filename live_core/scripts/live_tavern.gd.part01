@@ -103,12 +103,30 @@ func _process(delta: float) -> void:
     _process_cooking(delta)
     _process_guests(delta)
     _process_waiter(delta)
+    _animate_actor_visuals()
     if fire_light != null:
         fire_light.energy = 0.72 + sin(world_clock * 5.2) * 0.08 + sin(world_clock * 8.1) * 0.04
     for i in range(ambient_lights.size()):
         var lamp_light: PointLight2D = ambient_lights[i]
         lamp_light.energy = 0.25 + sin(world_clock * (4.1 + float(i)) + float(i) * 1.7) * 0.025
     _refresh_interface()
+
+func _animate_actor_visuals() -> void:
+    for actor in actors:
+        _animate_actor_visual(actor)
+    for guest in guests:
+        _animate_actor_visual(guest)
+
+func _animate_actor_visual(actor: Dictionary) -> void:
+    var sprite: AnimatedSprite2D = actor["sprite"]
+    var walking := sprite.animation == "walk"
+    var bob_speed := 8.0 if walking else 2.4
+    var bob_amount := 1.65 if walking else 0.55
+    var bob := sin(world_clock * bob_speed + float(actor.get("phase", 0.0))) * bob_amount
+    sprite.position = Vector2(0, -43.0 + bob)
+    var shadow: Polygon2D = actor.get("shadow")
+    if shadow != null:
+        shadow.scale = Vector2(1.08 if walking else 1.0, 1.0)
 
 func _build_room() -> void:
     var background := Sprite2D.new()
@@ -210,10 +228,20 @@ func _create_actor(role: String, row: int, actor_name: String, position: Vector2
     var node := Node2D.new()
     node.name = role + "Actor"
     node.position = position
+    var shadow := Polygon2D.new()
+    var shadow_points := PackedVector2Array()
+    for i in range(20):
+        var angle := TAU * float(i) / 20.0
+        shadow_points.append(Vector2(cos(angle) * 19.0, sin(angle) * 5.5))
+    shadow.polygon = shadow_points
+    shadow.color = Color(0.055, 0.028, 0.018, 0.34)
+    shadow.position = Vector2(0, -1)
+    shadow.z_index = -1
+    node.add_child(shadow)
     var animated := AnimatedSprite2D.new()
     animated.sprite_frames = _get_frames(row)
-    animated.position = Vector2(0, -34)
-    animated.scale = Vector2(0.60, 0.60)
+    animated.position = Vector2(0, -43)
+    animated.scale = Vector2(0.76, 0.76)
     animated.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     node.add_child(animated)
     var tray_visual: Polygon2D = null
@@ -241,17 +269,19 @@ func _create_actor(role: String, row: int, actor_name: String, position: Vector2
         tray_visual.add_child(dish)
     var label := Label.new()
     label.text = actor_name
-    label.position = Vector2(-48, -83)
-    label.size = Vector2(96, 18)
+    label.position = Vector2(-54, -103)
+    label.size = Vector2(108, 18)
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size", 9)
-    label.add_theme_color_override("font_color", Color("#f6e5c4"))
+    label.add_theme_font_size_override("font_size", 10)
+    label.add_theme_color_override("font_color", Color("#fff0d4"))
+    label.add_theme_color_override("font_outline_color", Color("#241715"))
+    label.add_theme_constant_override("outline_size", 3)
     label.add_theme_color_override("font_shadow_color", Color("#241715"))
     label.add_theme_constant_override("shadow_offset_x", 1)
     label.add_theme_constant_override("shadow_offset_y", 1)
     node.add_child(label)
     world_layer.add_child(node)
-    return {"node":node,"sprite":animated,"label":label,"role":role,"name":actor_name,"state":"idle","mode":"idle","path":[],"path_index":0,"speed":92.0,"timer":0.0,"order_id":-1,"seat":-1,"tint":tint_value,"bubble":"","tray":tray_visual}
+    return {"node":node,"sprite":animated,"label":label,"shadow":shadow,"phase":randf_range(0.0, TAU),"role":role,"name":actor_name,"state":"idle","mode":"idle","path":[],"path_index":0,"speed":92.0,"timer":0.0,"order_id":-1,"seat":-1,"tint":tint_value,"bubble":"","tray":tray_visual}
 
 func _get_frames(row: int) -> SpriteFrames:
     if sprite_frames_cache.has(row):

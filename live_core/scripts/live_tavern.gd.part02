@@ -40,12 +40,28 @@ func _build_fire_effects() -> void:
     world_layer.add_child(flame)
     fire_light = PointLight2D.new()
     fire_light.texture = load(LIGHT_PATH)
-    fire_light.texture_scale = 1.75
+    fire_light.texture_scale = 2.0
     fire_light.color = Color("#ffad5c")
-    fire_light.energy = 0.75
+    fire_light.energy = 0.88
     fire_light.position = Vector2(145, 253)
     fire_light.z_index = 24
     world_layer.add_child(fire_light)
+
+    var embers := CPUParticles2D.new()
+    embers.name = "FireEmbers"
+    embers.position = Vector2(145, 238)
+    embers.amount = 18
+    embers.lifetime = 1.7
+    embers.direction = Vector2(0, -1)
+    embers.spread = 20.0
+    embers.gravity = Vector2(0, -26)
+    embers.initial_velocity_min = 9.0
+    embers.initial_velocity_max = 24.0
+    embers.scale_amount_min = 0.45
+    embers.scale_amount_max = 1.1
+    embers.color = Color(1.0, 0.48, 0.12, 0.78)
+    embers.z_index = 26
+    world_layer.add_child(embers)
 
     # Warm pools of light sit just below the three wall sconces.
     var wall_lamp_positions: Array[Vector2] = [

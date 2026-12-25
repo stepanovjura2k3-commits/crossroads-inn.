@@ -382,6 +382,75 @@ def build_fallback_furniture(folder):
     save("shelf",(268,256),shelf_draw)
     save("prep_table",(248,224),prep_draw)
 
+def enrich_furniture_textures(folder):
+    """Add fine material cues to the procedural fallback furniture without changing its silhouettes."""
+    from PIL import ImageChops
+    rng = random.Random(37)
+    recipes = {
+        "long_table": [[(35,80),(139,31),(249,83),(145,136)]],
+        "prep_table": [[(27,82),(124,36),(221,83),(125,133)]],
+        "bar": [[(20,181),(136,133),(252,181),(136,229)],[(34,34),(238,34),(238,180),(34,180)]],
+        "shelf": [[(22,18),(247,18),(247,238),(22,238)]],
+        "round_table": []
+    }
+    for name in ("long_table", "round_table", "bar", "fireplace", "shelf", "prep_table"):
+        path = folder / f"{name}.png"
+        if not path.exists():
+            continue
+        base = Image.open(path).convert("RGBA")
+        overlay = Image.new("RGBA", base.size, (0,0,0,0))
+        draw = ImageDraw.Draw(overlay)
+        mask = Image.new("L", base.size, 0)
+        md = ImageDraw.Draw(mask)
+        for polygon in recipes.get(name, []):
+            md.polygon(polygon, fill=255)
+        if name == "round_table":
+            md.ellipse((34,23,192,119), fill=255)
+        if name == "fireplace":
+            md.rectangle((16,18,240,240), fill=255)
+        mask = ImageChops.multiply(mask, base.getchannel("A"))
+        if name in ("long_table", "prep_table", "bar", "shelf"):
+            count = 18 if name == "shelf" else 14
+            for i in range(count):
+                y = 31 + i * (base.height - 64) / max(1, count - 1)
+                draw.line((8, int(y), base.width - 8, int(y + rng.choice([-2,-1,0,1,2]))),
+                          fill=(38,22,15,24), width=1)
+            for i in range(34):
+                x = rng.randrange(12, base.width - 12)
+                y = rng.randrange(18, base.height - 18)
+                r = rng.choice((1,1,2))
+                col = rng.choice(((239,190,126,42),(36,20,14,34),(255,220,165,32)))
+                draw.ellipse((x-r,y-r,x+r,y+r), fill=col)
+        elif name == "round_table":
+            for inset in (12, 22, 32):
+                draw.arc((34+inset,23+inset,192-inset,119-inset), 195, 345,
+                         fill=(50,28,17,58), width=1)
+            for i in range(20):
+                x = rng.randrange(48, 183)
+                y = rng.randrange(35, 108)
+                draw.point((x,y), fill=(247,198,133,56))
+        else:
+            for i in range(95):
+                x = rng.randrange(18, base.width - 18)
+                y = rng.randrange(18, base.height - 18)
+                col = rng.choice(((224,196,157,48),(36,26,22,42),(255,221,173,38)))
+                draw.point((x,y), fill=col)
+        overlay.putalpha(ImageChops.multiply(overlay.getchannel("A"), mask))
+        base = Image.alpha_composite(base, overlay)
+        # A restrained bevel glint gives the wood and stone edges more depth.
+        bevel = Image.new("RGBA", base.size, (0,0,0,0))
+        bd = ImageDraw.Draw(bevel)
+        if name == "long_table":
+            bd.line((35,80,139,31,249,83), fill=(255,214,158,105), width=2)
+        elif name == "round_table":
+            bd.arc((34,23,192,119), 190, 350, fill=(255,214,158,100), width=2)
+        elif name == "fireplace":
+            bd.line((18,20,238,20), fill=(236,221,194,88), width=2)
+        else:
+            bd.line((20,22,base.width-20,22), fill=(255,214,158,74), width=2)
+        base = Image.alpha_composite(base, bevel)
+        base.save(path, optimize=True)
+
 def light_texture():
     size=128
     img=Image.new("RGBA",(size,size),(0,0,0,0))
@@ -413,6 +482,7 @@ def main():
     else:
         build_fallback_furniture(fd)
         print("FURNITURE_SOURCE: procedural detailed pixel art")
+    enrich_furniture_textures(fd)
     create_foreground_layers()
     room_backdrop().save(OUT/"room_backdrop.png",optimize=True)
     light_texture().save(OUT/"warm_light.png",optimize=True)
